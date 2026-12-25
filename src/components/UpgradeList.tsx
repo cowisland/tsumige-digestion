@@ -1,38 +1,34 @@
-import { UPGRADES } from '../game/data';
-import { canBuyUpgrade, isUpgradeUnlocked } from '../game/engine';
+import {
+  canBuyUpgrade,
+  getSortedUpgrades,
+  isUpgradeUnlocked,
+} from '../game/engine';
 import { formatNumber } from '../game/format';
 import { useGame } from '../game/GameContext';
 import styles from './UpgradeList.module.css';
 
 export function UpgradeList() {
   const { state, purchaseUpgrade } = useGame();
-
-  const visibleUpgrades = UPGRADES.filter(
-    (upgrade) => state.upgrades[upgrade.id] || isUpgradeUnlocked(state, upgrade.id),
-  );
-
-  if (visibleUpgrades.length === 0) {
-    return (
-      <section className={styles.empty} aria-label="アップグレード一覧">
-        <p className={styles.emptyText}>
-          条件を満たすとアップグレードが出現します。
-        </p>
-      </section>
-    );
-  }
+  const sortedUpgrades = getSortedUpgrades(state);
 
   return (
     <section className={styles.section} aria-label="アップグレード一覧">
       <ul className={styles.list}>
-        {visibleUpgrades.map((upgrade) => {
+        {sortedUpgrades.map((upgrade) => {
           const purchased = Boolean(state.upgrades[upgrade.id]);
+          const unlocked = isUpgradeUnlocked(state, upgrade.id);
           const affordable = canBuyUpgrade(state, upgrade.id);
 
+          const itemClass = purchased
+            ? styles.purchasedItem
+            : affordable
+              ? styles.affordableItem
+              : !unlocked
+                ? styles.lockedItem
+                : '';
+
           return (
-            <li
-              key={upgrade.id}
-              className={`${styles.item} ${purchased ? styles.purchasedItem : ''}`}
-            >
+            <li key={upgrade.id} className={`${styles.item} ${itemClass}`}>
               <div className={styles.info}>
                 <div className={styles.titleRow}>
                   <span className={styles.emoji} aria-hidden="true">
@@ -40,6 +36,9 @@ export function UpgradeList() {
                   </span>
                   <span className={styles.name}>{upgrade.name}</span>
                   {purchased && <span className={styles.badge}>購入済み</span>}
+                  {!purchased && !unlocked && (
+                    <span className={styles.lockedBadge}>条件未達成</span>
+                  )}
                 </div>
                 <p className={styles.effect}>{upgrade.effectText}</p>
                 <p className={styles.condition}>解放条件: {upgrade.conditionText}</p>

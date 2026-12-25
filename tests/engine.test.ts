@@ -18,11 +18,14 @@ import {
   getBulkBuildingCost,
   getClickPower,
   getGlobalMultiplier,
+  getMedalMultiplier,
   getMilestoneMultiplier,
   getNextMilestone,
-  getPointsForNextTrophy,
+  getPointsForNextMedal,
+  getPointsForNextStackLevel,
+  getSortedUpgrades,
+  getStackHeight,
   getTotalProductionPerSecond,
-  getTrophyMultiplier,
   isBuildingUnlocked,
   isSaleBadgeExpired,
   isUpgradeUnlocked,
@@ -33,9 +36,9 @@ import {
 } from '../src/game/engine';
 
 describe('設備定義・解放・コスト計算', () => {
-  it('設備8種・アップグレード8種・実績10種が定義されている', () => {
+  it('設備8種・アップグレード32種・実績10種が定義されている', () => {
     expect(BUILDINGS).toHaveLength(8);
-    expect(UPGRADES).toHaveLength(8);
+    expect(UPGRADES).toHaveLength(32);
     expect(ACHIEVEMENTS).toHaveLength(10);
   });
 
@@ -120,85 +123,114 @@ describe('購入式アップグレード', () => {
     expect(getBuildingProduction(afterWikiUp, 'wiki')).toBeCloseTo(4);
   });
 
-  it('クリック系アップグレードでクリック獲得量が増える', () => {
-    const base = createInitialState();
-    const state = {
-      ...base,
-      points: 20_000,
-      totalPoints: 20_000,
-      runTotalPoints: 20_000,
-      totalClicks: 1_000,
-    };
-
-    expect(getClickPower(state)).toBe(1);
-    const afterMash = buyUpgrade(state, 'click_mash');
-    expect(getClickPower(afterMash)).toBe(2);
-
-    const afterCot = buyUpgrade(afterMash, 'finger_cot');
-    expect(getClickPower(afterCot)).toBe(4);
-
-    const afterClick = clickGame(afterCot);
-    expect(afterClick.points).toBe(afterCot.points + 4);
-    expect(afterClick.totalClicks).toBe(1_001);
-  });
-
-  it('全体倍率アップグレードが加算で反映される', () => {
+  it('クリック系アップグレード4種でクリック獲得量が増える', () => {
     const base = createInitialState();
     const state = {
       ...base,
       points: 10_000_000,
       totalPoints: 10_000_000,
       runTotalPoints: 10_000_000,
+      totalClicks: 20_000,
+    };
+
+    expect(getClickPower(state)).toBe(1);
+    let next = buyUpgrade(state, 'click_mash'); // +1 -> 2
+    expect(getClickPower(next)).toBe(2);
+
+    next = buyUpgrade(next, 'finger_cot'); // ×2 -> 4
+    expect(getClickPower(next)).toBe(4);
+
+    next = buyUpgrade(next, 'rapid_technique'); // ×2 -> 8
+    expect(getClickPower(next)).toBe(8);
+
+    next = buyUpgrade(next, 'finger_breakthrough'); // ×3 -> 24
+    expect(getClickPower(next)).toBe(24);
+
+    const afterClick = clickGame(next);
+    expect(afterClick.points).toBe(next.points + 24);
+    expect(afterClick.totalClicks).toBe(20_001);
+  });
+
+  it('全体倍率アップグレード4種が加算で反映される', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      points: 100_000_000,
+      totalPoints: 100_000_000,
+      runTotalPoints: 100_000_000,
       buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
     let next = buyUpgrade(state, 'easy_mode'); // +10%
     next = buyUpgrade(next, 'digestion_declare'); // +15%
     next = buyUpgrade(next, 'sale_mute'); // +20%
+    next = buyUpgrade(next, 'new_game_ban'); // +25%
 
-    expect(canBuyUpgrade(next, 'sale_mute')).toBe(false);
-    expect(getGlobalMultiplier(next)).toBeCloseTo(1.45);
-    expect(getTotalProductionPerSecond(next)).toBeCloseTo(1.45);
+    expect(canBuyUpgrade(next, 'new_game_ban')).toBe(false);
+    expect(getGlobalMultiplier(next)).toBeCloseTo(1.7);
+    expect(getTotalProductionPerSecond(next)).toBeCloseTo(1.7);
 
     const afterTick = tickGame(next, 10);
-    expect(afterTick.points).toBeCloseTo(next.points + 14.5);
+    expect(afterTick.points).toBeCloseTo(next.points + 17);
+  });
+
+  it('アップグレード一覧は「購入可能 → 条件未達成 → 購入済み」（各グループ内コスト順）に並ぶ', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      points: 6_000,
+      runTotalPoints: 6_000,
+      totalClicks: 1_000,
+      buildings: { ...base.buildings, wiki: 10, shelf: 10 },
+      upgrades: { ...base.upgrades, click_mash: true }, // 購入済み (cost 500)
+    };
+
+    const sorted = getSortedUpgrades(state);
+    expect(sorted).toHaveLength(32);
+
+    // 先頭は購入可能グループ（wiki_bookmark: 1000, shelf_tidy: 5000, finger_cot: 10000はポイント不足）
+    expect(sorted[0].id).toBe('wiki_bookmark');
+    expect(sorted[1].id).toBe('shelf_tidy');
+
+    // 末尾は購入済みグループ
+    expect(sorted[sorted.length - 1].id).toBe('click_mash');
   });
 });
 
 describe('転生「新作ラッシュ」', () => {
-  it('周回累計獲得からトロフィー獲得数と次トロフィーまでの残量を計算できる', () => {
+  it('周回累計獲得からクリアメダル獲得数と次メダルまでの残量を計算できる', () => {
     expect(calculatePrestigeGain(999_999)).toBe(0);
     expect(calculatePrestigeGain(1_000_000)).toBe(1);
     expect(calculatePrestigeGain(4_000_000)).toBe(2);
     expect(calculatePrestigeGain(100_000_000)).toBe(10);
 
-    expect(getPointsForNextTrophy(0)).toBe(1_000_000);
-    expect(getPointsForNextTrophy(1_000_000)).toBe(3_000_000); // 次は4,000,000
-    expect(getPointsForNextTrophy(4_000_000)).toBe(5_000_000); // 次は9,000,000
+    expect(getPointsForNextMedal(0)).toBe(1_000_000);
+    expect(getPointsForNextMedal(1_000_000)).toBe(3_000_000);
+    expect(getPointsForNextMedal(4_000_000)).toBe(5_000_000);
   });
 
-  it('トロフィー倍率（1 + 0.02 * トロフィー数）が消化速度とクリックの両方に適用される', () => {
+  it('クリアメダル倍率（1 + 0.02 * クリアメダル数）が消化速度とクリックの両方に適用される', () => {
     const base = createInitialState();
     const state = {
       ...base,
-      trophies: 10, // +20% -> 1.2倍
+      medals: 10, // +20% -> 1.2倍
       buildings: { ...base.buildings, shelf: 1 }, // 1 * 1.2 = 1.2 pt/秒
     };
 
-    expect(getTrophyMultiplier(10)).toBeCloseTo(1.2);
+    expect(getMedalMultiplier(10)).toBeCloseTo(1.2);
     expect(getTotalProductionPerSecond(state)).toBeCloseTo(1.2);
     expect(getClickPower(state)).toBeCloseTo(1.2);
   });
 
-  it('転生すると設備・ポイント・アップグレード・周回累計がリセットされ、トロフィー・実績・統計が保持される', () => {
+  it('転生すると設備・ポイント・アップグレード・周回累計がリセットされ、クリアメダル・実績・統計が保持される', () => {
     const base = createInitialState();
     const state = {
       ...base,
       points: 500_000,
       totalPoints: 5_000_000,
-      runTotalPoints: 4_000_000, // トロフィー +2
+      runTotalPoints: 4_000_000, // クリアメダル +2
       totalClicks: 250,
-      trophies: 3,
+      medals: 3,
       prestigeCount: 1,
       buildings: { ...base.buildings, wiki: 20, shelf: 10 },
       upgrades: { ...base.upgrades, click_mash: true, wiki_bookmark: true },
@@ -215,7 +247,7 @@ describe('転生「新作ラッシュ」', () => {
     expect(next.upgrades.click_mash).toBe(false);
     expect(next.upgrades.wiki_bookmark).toBe(false);
 
-    expect(next.trophies).toBe(5);
+    expect(next.medals).toBe(5);
     expect(next.prestigeCount).toBe(2);
     expect(next.totalPoints).toBe(5_000_000);
     expect(next.totalClicks).toBe(250);
@@ -226,6 +258,27 @@ describe('転生「新作ラッシュ」', () => {
     const state = { ...createInitialState(), runTotalPoints: 999_999 };
     expect(canPrestige(state)).toBe(false);
     expect(performPrestige(state)).toBe(state);
+  });
+});
+
+describe('積みゲーの山の段数計算', () => {
+  it('100pt未満は0段、2倍ごとに1段増え、上限20段になる', () => {
+    expect(getStackHeight(0)).toBe(0);
+    expect(getStackHeight(99)).toBe(0);
+    expect(getStackHeight(100)).toBe(1);
+    expect(getStackHeight(199)).toBe(1);
+    expect(getStackHeight(200)).toBe(2);
+    expect(getStackHeight(44_000)).toBe(9);
+    expect(getStackHeight(1_000_000)).toBe(14);
+    expect(getStackHeight(100_000_000)).toBe(20);
+  });
+
+  it('次の段までの残りポイントを計算でき、20段到達時はnullになる', () => {
+    expect(getPointsForNextStackLevel(0)).toBe(100);
+    expect(getPointsForNextStackLevel(60)).toBe(40);
+    expect(getPointsForNextStackLevel(100)).toBe(100); // 次は200pt
+    expect(getPointsForNextStackLevel(150)).toBe(50);
+    expect(getPointsForNextStackLevel(100_000_000)).toBeNull();
   });
 });
 

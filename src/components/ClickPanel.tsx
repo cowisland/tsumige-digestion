@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react';
-import { getClickPower } from '../game/engine';
+import {
+  getClickPower,
+  getPointsForNextStackLevel,
+  getStackHeight,
+} from '../game/engine';
 import { useGame } from '../game/GameContext';
 import { formatNumber } from '../game/format';
 import styles from './ClickPanel.module.css';
@@ -21,13 +25,6 @@ const STACK_COLORS = [
   '#f97316',
 ];
 
-function getStackHeightCount(runTotalPoints: number): number {
-  if (!Number.isFinite(runTotalPoints) || runTotalPoints < 1) {
-    return 0;
-  }
-  return Math.min(12, Math.floor(Math.log10(runTotalPoints)) + 1);
-}
-
 function formatRemaining(seconds: number): string {
   const ceil = Math.ceil(seconds);
   if (ceil < 60) {
@@ -45,7 +42,8 @@ export function ClickPanel() {
   const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
   const [isJiggling, setIsJiggling] = useState(false);
 
-  const stackCount = getStackHeightCount(state.runTotalPoints);
+  const stackCount = getStackHeight(state.runTotalPoints);
+  const pointsToNextStack = getPointsForNextStackLevel(state.runTotalPoints);
 
   const handleClick = () => {
     playClick();
@@ -118,13 +116,18 @@ export function ClickPanel() {
                   className={styles.stackLayer}
                   style={{
                     backgroundColor: STACK_COLORS[idx % STACK_COLORS.length],
-                    width: `${92 - idx * 3}%`,
+                    width: `${94 - idx * 2}%`,
                   }}
                 />
               ))}
             </div>
           )}
         </div>
+        <p className={styles.stackNext}>
+          {pointsToNextStack === null
+            ? '最大高さ（20段）到達！'
+            : `次の段まで あと${formatNumber(pointsToNextStack)}pt`}
+        </p>
       </div>
 
       <dl className={styles.stats}>

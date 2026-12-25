@@ -51,7 +51,7 @@ describe('セーブデータの保存と復元', () => {
       totalPoints: 500_000,
       runTotalPoints: 50_000,
       totalClicks: 42,
-      trophies: 3,
+      medals: 3,
       prestigeCount: 1,
       saleClicks: 4,
       offlineReturns: 2,
@@ -79,7 +79,7 @@ describe('セーブデータの保存と復元', () => {
       totalPoints: 1500,
       runTotalPoints: 1500,
       totalClicks: 100,
-      trophies: 2,
+      medals: 2,
       buildings: { ...base.buildings, wiki: 10, shelf: 3 },
       upgrades: { ...base.upgrades, wiki_bookmark: true },
       achievements: { ...base.achievements, first_clear: true },
@@ -146,9 +146,9 @@ describe('マイグレーション (migrateSaveData)', () => {
 
     const migrated = migrateSaveData(v2Save);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(4);
+    expect(migrated?.version).toBe(5);
     expect(migrated?.state.runTotalPoints).toBe(4000);
-    expect(migrated?.state.trophies).toBe(0);
+    expect(migrated?.state.medals).toBe(0);
     expect(migrated?.state.prestigeCount).toBe(0);
     expect(migrated?.state.feverRemainingSeconds).toBe(0);
     expect(migrated?.state.clickBoostRemainingSeconds).toBe(0);
@@ -156,19 +156,21 @@ describe('マイグレーション (migrateSaveData)', () => {
     expect(migrated?.state.achievements).toEqual(createEmptyAchievements());
   });
 
-  it('version 3（フェーズ4形式）を version 4 へマイグレーションできる', () => {
-    const v3Save = {
-      version: 3,
+  it('version 3/4（旧trophies形式）を version 5（medals）へマイグレーションでき、購入済みアップグレードも引き継ぐ', () => {
+    const v4Save = {
+      version: 4,
       savedAt: 1_700_000_000_000,
       state: {
         points: 100,
         totalPoints: 2_000_000,
         runTotalPoints: 500_000,
         totalClicks: 200,
-        trophies: 1,
+        trophies: 5,
         prestigeCount: 1,
         saleClicks: 3,
         offlineReturns: 1,
+        feverRemainingSeconds: 10,
+        clickBoostRemainingSeconds: 200,
         buildings: {
           wiki: 5,
           shelf: 2,
@@ -179,7 +181,10 @@ describe('マイグレーション (migrateSaveData)', () => {
           time_room: 0,
           parallel: 0,
         },
-        upgrades: createEmptyUpgrades(),
+        upgrades: {
+          click_mash: true,
+          wiki_bookmark: true,
+        },
         achievements: {
           ...createEmptyAchievements(),
           first_clear: true,
@@ -188,12 +193,15 @@ describe('マイグレーション (migrateSaveData)', () => {
       },
     };
 
-    const migrated = migrateSaveData(v3Save);
+    const migrated = migrateSaveData(v4Save);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(4);
-    expect(migrated?.state.trophies).toBe(1);
-    expect(migrated?.state.feverRemainingSeconds).toBe(0);
-    expect(migrated?.state.clickBoostRemainingSeconds).toBe(0);
+    expect(migrated?.version).toBe(5);
+    expect(migrated?.state.medals).toBe(5);
+    expect(migrated?.state.feverRemainingSeconds).toBe(10);
+    expect(migrated?.state.clickBoostRemainingSeconds).toBe(200);
+    expect(migrated?.state.upgrades.click_mash).toBe(true);
+    expect(migrated?.state.upgrades.wiki_bookmark).toBe(true);
+    expect(migrated?.state.upgrades.new_game_ban).toBe(false);
   });
 
   it('version 1（フェーズ2形式）を version 3 へマイグレーションできる', () => {
@@ -214,8 +222,8 @@ describe('マイグレーション (migrateSaveData)', () => {
 
     const migrated = migrateSaveData(v1Save);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(4);
-    expect(migrated?.state.trophies).toBe(0);
+    expect(migrated?.version).toBe(5);
+    expect(migrated?.state.medals).toBe(0);
     expect(migrated?.state.runTotalPoints).toBe(800);
     expect(migrated?.state.upgrades).toEqual(createEmptyUpgrades());
     expect(migrated?.state.achievements).toEqual(createEmptyAchievements());
@@ -233,9 +241,9 @@ describe('マイグレーション (migrateSaveData)', () => {
 
     const migrated = migrateSaveData(legacy);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(4);
+    expect(migrated?.version).toBe(5);
     expect(migrated?.state.buildings.wiki).toBe(2);
-    expect(migrated?.state.trophies).toBe(0);
+    expect(migrated?.state.medals).toBe(0);
   });
 
   it('未対応の未来バージョンは拒否する', () => {
@@ -304,14 +312,14 @@ describe('不正データの拒否', () => {
     const base = createInitialState();
 
     const negativePoints = JSON.stringify({
-      version: 4,
+      version: 5,
       savedAt: 1000,
       state: { ...base, points: -10 },
     });
     expect(deserializeSaveData(negativePoints)).toBeNull();
 
     const floatBuilding = JSON.stringify({
-      version: 4,
+      version: 5,
       savedAt: 1000,
       state: {
         ...base,
@@ -321,7 +329,7 @@ describe('不正データの拒否', () => {
     expect(deserializeSaveData(floatBuilding)).toBeNull();
 
     const invalidUpgrade = JSON.stringify({
-      version: 4,
+      version: 5,
       savedAt: 1000,
       state: {
         ...base,

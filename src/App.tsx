@@ -45,8 +45,8 @@ function GameLayout() {
             <span className={styles.summaryValue}>{formatProduction(totalSpeed)} pt/秒</span>
           </div>
           <div className={styles.summaryItem}>
-            <span className={styles.summaryLabel}>トロフィー</span>
-            <span className={styles.summaryValue}>🏆 {formatNumber(state.trophies)}</span>
+            <span className={styles.summaryLabel}>クリアメダル</span>
+            <span className={styles.summaryValue}>🏅 {formatNumber(state.medals)}</span>
           </div>
         </div>
       </header>

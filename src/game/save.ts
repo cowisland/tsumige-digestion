@@ -15,7 +15,7 @@ import {
 } from './engine';
 
 export const SAVE_KEY = 'tsumige-digestion-save';
-export const CURRENT_SAVE_VERSION = 4;
+export const CURRENT_SAVE_VERSION = 5;
 export const OFFLINE_EFFICIENCY = 0.5;
 export const MAX_OFFLINE_SECONDS = 8 * 60 * 60; // 8時間
 
@@ -119,6 +119,7 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     totalPoints,
     runTotalPoints,
     totalClicks,
+    medals,
     trophies,
     prestigeCount,
     saleClicks,
@@ -151,10 +152,12 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     return null;
   }
 
+  const rawMedalCount = version >= 5 ? medals : (medals ?? trophies);
+
   if (version >= 3) {
     if (
       !isValidNonNegativeNumber(runTotalPoints) ||
-      !isValidNonNegativeInteger(trophies) ||
+      !isValidNonNegativeInteger(rawMedalCount) ||
       !isValidNonNegativeInteger(prestigeCount) ||
       !isValidNonNegativeInteger(saleClicks) ||
       !isValidNonNegativeInteger(offlineReturns) ||
@@ -183,7 +186,7 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     totalPoints,
     runTotalPoints: isValidNonNegativeNumber(runTotalPoints) ? runTotalPoints : totalPoints,
     totalClicks,
-    trophies: isValidNonNegativeInteger(trophies) ? trophies : 0,
+    medals: isValidNonNegativeInteger(rawMedalCount) ? rawMedalCount : 0,
     prestigeCount: isValidNonNegativeInteger(prestigeCount) ? prestigeCount : 0,
     saleClicks: isValidNonNegativeInteger(saleClicks) ? saleClicks : 0,
     offlineReturns: isValidNonNegativeInteger(offlineReturns) ? offlineReturns : 0,

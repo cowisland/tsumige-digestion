@@ -26,8 +26,12 @@ export const MILESTONE_THRESHOLDS = [10, 25, 50, 100] as const;
 /** 転生に必要な周回累計獲得ポイント */
 export const PRESTIGE_THRESHOLD = 1_000_000;
 
-/** トロフィー1個あたりの消化速度ボーナス（+2%） */
-export const TROPHY_BONUS_PER_UNIT = 0.02;
+/** クリアメダル1個あたりの消化速度ボーナス（+2%） */
+export const MEDAL_BONUS_PER_UNIT = 0.02;
+
+/** 積みゲーの山の基準ポイントと上限段数 */
+export const STACK_BASE_POINTS = 100;
+export const MAX_STACK_HEIGHT = 20;
 
 /** 限定セールバッジの出現平均間隔（5分） */
 export const SALE_AVG_INTERVAL_MS = 5 * 60 * 1000;
@@ -121,13 +125,37 @@ export const BUILDING_MAP: Record<BuildingId, BuildingDefinition> = BUILDINGS.re
 
 export type UpgradeId =
   | 'wiki_bookmark'
+  | 'wiki_editor'
+  | 'wiki_admin'
   | 'shelf_tidy'
+  | 'shelf_genre'
+  | 'shelf_wall'
   | 'chair_cushion'
+  | 'chair_recline'
+  | 'chair_zaisu'
+  | 'monitor_dual'
+  | 'monitor_triple'
+  | 'monitor_wall'
+  | 'auto_rapid'
+  | 'auto_macro'
+  | 'auto_24h'
+  | 'ai_data'
+  | 'ai_scale'
+  | 'ai_self_improve'
+  | 'time_kai'
+  | 'time_hyperbolic'
+  | 'time_stop'
+  | 'parallel_link'
+  | 'parallel_alliance'
+  | 'parallel_omniverse'
   | 'click_mash'
   | 'finger_cot'
+  | 'rapid_technique'
+  | 'finger_breakthrough'
   | 'easy_mode'
   | 'digestion_declare'
-  | 'sale_mute';
+  | 'sale_mute'
+  | 'new_game_ban';
 
 export type UpgradeCondition =
   | { type: 'building'; buildingId: BuildingId; count: number }
@@ -151,8 +179,9 @@ export interface UpgradeDefinition {
   effect: UpgradeEffect;
 }
 
-/** 購入式アップグレード一覧（8種） */
+/** 購入式アップグレード一覧（32種） */
 export const UPGRADES: readonly UpgradeDefinition[] = [
+  // 攻略Wiki系
   {
     id: 'wiki_bookmark',
     name: '攻略Wikiのブックマーク',
@@ -164,6 +193,27 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     effect: { type: 'buildingMultiplier', buildingId: 'wiki', multiplier: 2 },
   },
   {
+    id: 'wiki_editor',
+    name: 'Wiki編集者デビュー',
+    emoji: '✍️',
+    cost: 10_000,
+    conditionText: '攻略Wiki 25台',
+    effectText: '攻略Wikiの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'wiki', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'wiki', multiplier: 2 },
+  },
+  {
+    id: 'wiki_admin',
+    name: 'Wiki管理人',
+    emoji: '👑',
+    cost: 100_000,
+    conditionText: '攻略Wiki 50台',
+    effectText: '攻略Wikiの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'wiki', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'wiki', multiplier: 2 },
+  },
+  // 積みゲー専用棚系
+  {
     id: 'shelf_tidy',
     name: '棚の整理整頓',
     emoji: '🧹',
@@ -174,6 +224,27 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     effect: { type: 'buildingMultiplier', buildingId: 'shelf', multiplier: 2 },
   },
   {
+    id: 'shelf_genre',
+    name: 'ジャンル別収納',
+    emoji: '🗂️',
+    cost: 50_000,
+    conditionText: '積みゲー専用棚 25台',
+    effectText: '積みゲー専用棚の消化速度 ×2',
+    condition: { type: 'building', buildingId: 'shelf', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'shelf', multiplier: 2 },
+  },
+  {
+    id: 'shelf_wall',
+    name: '壁一面の棚',
+    emoji: '🧱',
+    cost: 500_000,
+    conditionText: '積みゲー専用棚 50台',
+    effectText: '積みゲー専用棚の消化速度 ×2',
+    condition: { type: 'building', buildingId: 'shelf', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'shelf', multiplier: 2 },
+  },
+  // ゲーミングチェア系
+  {
     id: 'chair_cushion',
     name: '腰痛対策クッション',
     emoji: '🛋️',
@@ -183,6 +254,182 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     condition: { type: 'building', buildingId: 'chair', count: 10 },
     effect: { type: 'buildingMultiplier', buildingId: 'chair', multiplier: 2 },
   },
+  {
+    id: 'chair_recline',
+    name: 'リクライニング全開',
+    emoji: '🛏️',
+    cost: 500_000,
+    conditionText: 'ゲーミングチェア 25台',
+    effectText: 'ゲーミングチェアの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'chair', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'chair', multiplier: 2 },
+  },
+  {
+    id: 'chair_zaisu',
+    name: 'ゲーミング座椅子',
+    emoji: '🪑',
+    cost: 5_000_000,
+    conditionText: 'ゲーミングチェア 50台',
+    effectText: 'ゲーミングチェアの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'chair', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'chair', multiplier: 2 },
+  },
+  // セカンドモニター系
+  {
+    id: 'monitor_dual',
+    name: 'デュアルディスプレイ',
+    emoji: '🖥️',
+    cost: 500_000,
+    conditionText: 'セカンドモニター 10台',
+    effectText: 'セカンドモニターの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'monitor', count: 10 },
+    effect: { type: 'buildingMultiplier', buildingId: 'monitor', multiplier: 2 },
+  },
+  {
+    id: 'monitor_triple',
+    name: 'トリプルモニター',
+    emoji: '📺',
+    cost: 5_000_000,
+    conditionText: 'セカンドモニター 25台',
+    effectText: 'セカンドモニターの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'monitor', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'monitor', multiplier: 2 },
+  },
+  {
+    id: 'monitor_wall',
+    name: '壁掛け大型モニター',
+    emoji: '📽️',
+    cost: 50_000_000,
+    conditionText: 'セカンドモニター 50台',
+    effectText: 'セカンドモニターの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'monitor', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'monitor', multiplier: 2 },
+  },
+  // 自動プレイ装置系
+  {
+    id: 'auto_rapid',
+    name: '連射コントローラー',
+    emoji: '🎮',
+    cost: 5_000_000,
+    conditionText: '自動プレイ装置 10台',
+    effectText: '自動プレイ装置の消化速度 ×2',
+    condition: { type: 'building', buildingId: 'auto_player', count: 10 },
+    effect: { type: 'buildingMultiplier', buildingId: 'auto_player', multiplier: 2 },
+  },
+  {
+    id: 'auto_macro',
+    name: 'マクロ最適化',
+    emoji: '⚙️',
+    cost: 50_000_000,
+    conditionText: '自動プレイ装置 25台',
+    effectText: '自動プレイ装置の消化速度 ×2',
+    condition: { type: 'building', buildingId: 'auto_player', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'auto_player', multiplier: 2 },
+  },
+  {
+    id: 'auto_24h',
+    name: '24時間稼働体制',
+    emoji: '🔋',
+    cost: 500_000_000,
+    conditionText: '自動プレイ装置 50台',
+    effectText: '自動プレイ装置の消化速度 ×2',
+    condition: { type: 'building', buildingId: 'auto_player', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'auto_player', multiplier: 2 },
+  },
+  // 積みゲー消化AI系
+  {
+    id: 'ai_data',
+    name: 'AIの学習データ追加',
+    emoji: '💾',
+    cost: 50_000_000,
+    conditionText: '積みゲー消化AI 10台',
+    effectText: '積みゲー消化AIの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'ai', count: 10 },
+    effect: { type: 'buildingMultiplier', buildingId: 'ai', multiplier: 2 },
+  },
+  {
+    id: 'ai_scale',
+    name: 'AIモデル大型化',
+    emoji: '🧠',
+    cost: 500_000_000,
+    conditionText: '積みゲー消化AI 25台',
+    effectText: '積みゲー消化AIの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'ai', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'ai', multiplier: 2 },
+  },
+  {
+    id: 'ai_self_improve',
+    name: 'AI自己改善',
+    emoji: '🤖',
+    cost: 5_000_000_000,
+    conditionText: '積みゲー消化AI 50台',
+    effectText: '積みゲー消化AIの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'ai', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'ai', multiplier: 2 },
+  },
+  // 時間拡張ルーム系
+  {
+    id: 'time_kai',
+    name: '時間拡張・改',
+    emoji: '⌛',
+    cost: 500_000_000,
+    conditionText: '時間拡張ルーム 10台',
+    effectText: '時間拡張ルームの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'time_room', count: 10 },
+    effect: { type: 'buildingMultiplier', buildingId: 'time_room', multiplier: 2 },
+  },
+  {
+    id: 'time_hyperbolic',
+    name: '精神と時の部屋',
+    emoji: '🕰️',
+    cost: 5_000_000_000,
+    conditionText: '時間拡張ルーム 25台',
+    effectText: '時間拡張ルームの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'time_room', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'time_room', multiplier: 2 },
+  },
+  {
+    id: 'time_stop',
+    name: '時間停止',
+    emoji: '⏸️',
+    cost: 50_000_000_000,
+    conditionText: '時間拡張ルーム 50台',
+    effectText: '時間拡張ルームの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'time_room', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'time_room', multiplier: 2 },
+  },
+  // 並行世界プレイヤー系
+  {
+    id: 'parallel_link',
+    name: '並行世界の連携',
+    emoji: '🔗',
+    cost: 5_000_000_000,
+    conditionText: '並行世界プレイヤー 10台',
+    effectText: '並行世界プレイヤーの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'parallel', count: 10 },
+    effect: { type: 'buildingMultiplier', buildingId: 'parallel', multiplier: 2 },
+  },
+  {
+    id: 'parallel_alliance',
+    name: 'マルチバース同盟',
+    emoji: '🌐',
+    cost: 50_000_000_000,
+    conditionText: '並行世界プレイヤー 25台',
+    effectText: '並行世界プレイヤーの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'parallel', count: 25 },
+    effect: { type: 'buildingMultiplier', buildingId: 'parallel', multiplier: 2 },
+  },
+  {
+    id: 'parallel_omniverse',
+    name: '全宇宙同時プレイ',
+    emoji: '🌌',
+    cost: 500_000_000_000,
+    conditionText: '並行世界プレイヤー 50台',
+    effectText: '並行世界プレイヤーの消化速度 ×2',
+    condition: { type: 'building', buildingId: 'parallel', count: 50 },
+    effect: { type: 'buildingMultiplier', buildingId: 'parallel', multiplier: 2 },
+  },
+  // クリック系
   {
     id: 'click_mash',
     name: 'クリック連打',
@@ -204,11 +451,32 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     effect: { type: 'clickMultiplier', multiplier: 2 },
   },
   {
+    id: 'rapid_technique',
+    name: '高速連打術',
+    emoji: '⚡',
+    cost: 200_000,
+    conditionText: '累計クリック 5,000回',
+    effectText: 'クリック ×2',
+    condition: { type: 'clicks', count: 5_000 },
+    effect: { type: 'clickMultiplier', multiplier: 2 },
+  },
+  {
+    id: 'finger_breakthrough',
+    name: '指先の限界突破',
+    emoji: '💥',
+    cost: 5_000_000,
+    conditionText: '累計クリック 20,000回',
+    effectText: 'クリック ×3',
+    condition: { type: 'clicks', count: 20_000 },
+    effect: { type: 'clickMultiplier', multiplier: 3 },
+  },
+  // 全体系
+  {
     id: 'easy_mode',
     name: '難易度イージー解禁',
     emoji: '🌟',
     cost: 50_000,
-    conditionText: '累計獲得 100,000 pt',
+    conditionText: '周回累計獲得 100,000 pt',
     effectText: '全体の消化速度 +10%',
     condition: { type: 'totalPoints', amount: 100_000 },
     effect: { type: 'globalBonus', bonus: 0.1 },
@@ -218,7 +486,7 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     name: '積みゲー消化宣言',
     emoji: '📢',
     cost: 500_000,
-    conditionText: '累計獲得 1,000,000 pt',
+    conditionText: '周回累計獲得 1,000,000 pt',
     effectText: '全体の消化速度 +15%',
     condition: { type: 'totalPoints', amount: 1_000_000 },
     effect: { type: 'globalBonus', bonus: 0.15 },
@@ -228,10 +496,20 @@ export const UPGRADES: readonly UpgradeDefinition[] = [
     name: 'セール通知オフ',
     emoji: '🔕',
     cost: 5_000_000,
-    conditionText: '累計獲得 10,000,000 pt',
+    conditionText: '周回累計獲得 10,000,000 pt',
     effectText: '全体の消化速度 +20%',
     condition: { type: 'totalPoints', amount: 10_000_000 },
     effect: { type: 'globalBonus', bonus: 0.2 },
+  },
+  {
+    id: 'new_game_ban',
+    name: '新作購入禁止令',
+    emoji: '🚫',
+    cost: 50_000_000,
+    conditionText: '周回累計獲得 100,000,000 pt',
+    effectText: '全体の消化速度 +25%',
+    condition: { type: 'totalPoints', amount: 100_000_000 },
+    effect: { type: 'globalBonus', bonus: 0.25 },
   },
 ] as const;
 
@@ -309,7 +587,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   {
     id: 'first_prestige',
     name: '新作ラッシュ',
-    emoji: '🏆',
+    emoji: '🏅',
     description: '初めて転生を行う',
   },
   {

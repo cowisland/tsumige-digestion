@@ -5,17 +5,20 @@ import {
   COST_GROWTH_RATE,
   FEVER_DURATION_SECONDS,
   FEVER_MULTIPLIER,
+  MAX_STACK_HEIGHT,
+  MEDAL_BONUS_PER_UNIT,
   MILESTONE_THRESHOLDS,
   PRESTIGE_THRESHOLD,
   SALE_AVG_INTERVAL_MS,
   SALE_DURATION_MS,
+  STACK_BASE_POINTS,
   STACK_BOOST_DURATION_SECONDS,
   STACK_BOOST_MULTIPLIER,
-  TROPHY_BONUS_PER_UNIT,
   UPGRADE_MAP,
   UPGRADES,
   type AchievementId,
   type BuildingId,
+  type UpgradeDefinition,
   type UpgradeId,
 } from './data';
 
@@ -36,7 +39,7 @@ export interface GameState {
   /** この周回の累計獲得ポイント（転生でリセット） */
   runTotalPoints: number;
   totalClicks: number;
-  trophies: number;
+  medals: number;
   prestigeCount: number;
   saleClicks: number;
   offlineReturns: number;
@@ -89,7 +92,7 @@ export function createInitialState(): GameState {
     totalPoints: 0,
     runTotalPoints: 0,
     totalClicks: 0,
-    trophies: 0,
+    medals: 0,
     prestigeCount: 0,
     saleClicks: 0,
     offlineReturns: 0,
@@ -197,10 +200,10 @@ export function getGlobalMultiplier(state: GameState): number {
   return 1 + bonus;
 }
 
-/** トロフィーによる永続倍率（1 + 0.02 × トロフィー数）を計算する */
-export function getTrophyMultiplier(trophies: number): number {
-  const safeTrophies = Math.max(0, Math.floor(trophies));
-  return 1 + TROPHY_BONUS_PER_UNIT * safeTrophies;
+/** クリアメダルによる永続倍率（1 + 0.02 × クリアメダル数）を計算する */
+export function getMedalMultiplier(medals: number): number {
+  const safeMedals = Math.max(0, Math.floor(medals));
+  return 1 + MEDAL_BONUS_PER_UNIT * safeMedals;
 }
 
 /** フィーバー（限定セール効果）による消化速度倍率を返す */
@@ -223,9 +226,9 @@ export function getBuildingUnitProduction(
   const milestoneMult = getMilestoneMultiplier(owned);
   const upgradeMult = getBuildingUpgradeMultiplier(state, buildingId);
   const globalMult = getGlobalMultiplier(state);
-  const trophyMult = getTrophyMultiplier(state.trophies);
+  const medalMult = getMedalMultiplier(state.medals);
   const feverMult = getFeverMultiplier(state);
-  return def.baseProduction * milestoneMult * upgradeMult * globalMult * trophyMult * feverMult;
+  return def.baseProduction * milestoneMult * upgradeMult * globalMult * medalMult * feverMult;
 }
 
 /** 指定した設備の合計消化速度（pt/秒）を計算する */
@@ -245,7 +248,7 @@ export function getTotalProductionPerSecond(state: GameState): number {
   return BUILDINGS.reduce((sum, def) => sum + getBuildingProduction(state, def.id), 0);
 }
 
-/** 1クリックあたりの獲得ポイントを計算する（トロフィー倍率も適用） */
+/** 1クリックあたりの獲得ポイントを計算する（クリアメダル倍率も適用） */
 export function getClickPower(state: GameState): number {
   let add = 0;
   let multiplier = 1;
@@ -264,7 +267,7 @@ export function getClickPower(state: GameState): number {
   return (
     (1 + add) *
     multiplier *
-    getTrophyMultiplier(state.trophies) *
+    getMedalMultiplier(state.medals) *
     getClickBoostMultiplier(state)
   );
 }
@@ -383,7 +386,28 @@ export function tickGame(state: GameState, elapsedSeconds: number): GameState {
   };
 }
 
-/** 周回累計獲得から獲得できるトロフィー数を計算する */
+/** アップグレード一覧を「購入可能 → 条件未達成 → 購入済み」（各グループ内コスト順）に並べて返す */
+export function getSortedUpgrades(state: GameState): UpgradeDefinition[] {
+  const getGroupRank = (def: UpgradeDefinition): number => {
+    if (state.upgrades[def.id]) {
+      return 2;
+    }
+    if (canBuyUpgrade(state, def.id)) {
+      return 0;
+    }
+    return 1;
+  };
+
+  return [...UPGRADES].sort((a, b) => {
+    const rankDiff = getGroupRank(a) - getGroupRank(b);
+    if (rankDiff !== 0) {
+      return rankDiff;
+    }
+    return a.cost - b.cost;
+  });
+}
+
+/** 周回累計獲得から獲得できるクリアメダル数を計算する */
 export function calculatePrestigeGain(runTotalPoints: number): number {
   if (!Number.isFinite(runTotalPoints) || runTotalPoints < PRESTIGE_THRESHOLD) {
     return 0;
@@ -391,8 +415,8 @@ export function calculatePrestigeGain(runTotalPoints: number): number {
   return Math.floor(Math.sqrt(runTotalPoints / PRESTIGE_THRESHOLD));
 }
 
-/** 次のトロフィー獲得までに必要な残り周回累計獲得ポイントを計算する */
-export function getPointsForNextTrophy(runTotalPoints: number): number {
+/** 次のクリアメダル獲得までに必要な残り周回累計獲得ポイントを計算する */
+export function getPointsForNextMedal(runTotalPoints: number): number {
   const safeRunTotal = Math.max(0, Number.isFinite(runTotalPoints) ? runTotalPoints : 0);
   const currentGain = calculatePrestigeGain(safeRunTotal);
   const nextThreshold = Math.pow(currentGain + 1, 2) * PRESTIGE_THRESHOLD;
@@ -417,11 +441,32 @@ export function performPrestige(state: GameState): GameState {
     runTotalPoints: 0,
     feverRemainingSeconds: 0,
     clickBoostRemainingSeconds: 0,
-    trophies: state.trophies + gain,
+    medals: state.medals + gain,
     prestigeCount: state.prestigeCount + 1,
     buildings: createEmptyBuildings(),
     upgrades: createEmptyUpgrades(),
   };
+}
+
+/** 周回累計獲得から積みゲーの山の段数（0〜20段）を計算する */
+export function getStackHeight(runTotalPoints: number): number {
+  if (!Number.isFinite(runTotalPoints) || runTotalPoints < STACK_BASE_POINTS) {
+    return 0;
+  }
+  const level = Math.floor(Math.log2(runTotalPoints / STACK_BASE_POINTS)) + 1;
+  return Math.min(MAX_STACK_HEIGHT, Math.max(0, level));
+}
+
+/** 次の段までに必要な残り周回累計獲得ポイントを返す（上限到達時は null） */
+export function getPointsForNextStackLevel(runTotalPoints: number): number | null {
+  const safeRunTotal = Math.max(0, Number.isFinite(runTotalPoints) ? runTotalPoints : 0);
+  const height = getStackHeight(safeRunTotal);
+  if (height >= MAX_STACK_HEIGHT) {
+    return null;
+  }
+  const nextThreshold =
+    height === 0 ? STACK_BASE_POINTS : STACK_BASE_POINTS * Math.pow(2, height);
+  return Math.max(0, nextThreshold - safeRunTotal);
 }
 
 /** 所有している設備の合計台数を計算する */

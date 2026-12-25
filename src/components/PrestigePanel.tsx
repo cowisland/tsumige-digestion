@@ -2,8 +2,8 @@ import { useState } from 'react';
 import {
   calculatePrestigeGain,
   canPrestige,
-  getPointsForNextTrophy,
-  getTrophyMultiplier,
+  getMedalMultiplier,
+  getPointsForNextMedal,
 } from '../game/engine';
 import { formatNumber } from '../game/format';
 import { useGame } from '../game/GameContext';
@@ -13,10 +13,10 @@ export function PrestigePanel() {
   const { state, executePrestige } = useGame();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const gainTrophies = calculatePrestigeGain(state.runTotalPoints);
-  const currentMultiplier = getTrophyMultiplier(state.trophies);
-  const nextMultiplier = getTrophyMultiplier(state.trophies + gainTrophies);
-  const pointsToNext = getPointsForNextTrophy(state.runTotalPoints);
+  const gainMedals = calculatePrestigeGain(state.runTotalPoints);
+  const currentMultiplier = getMedalMultiplier(state.medals);
+  const nextMultiplier = getMedalMultiplier(state.medals + gainMedals);
+  const pointsToNext = getPointsForNextMedal(state.runTotalPoints);
   const prestigeReady = canPrestige(state);
 
   const handleConfirm = () => {
@@ -29,19 +29,19 @@ export function PrestigePanel() {
       <div className={styles.headerBox}>
         <h2 className={styles.heading}>新作ラッシュ（転生）</h2>
         <p className={styles.lead}>
-          周回累計獲得 1,000,000 pt 以上で転生し、永続ボーナスを持つトロフィーを獲得できます。
+          周回累計獲得 1,000,000 pt 以上で転生し、永続ボーナスを持つクリアメダルを獲得できます。
         </p>
       </div>
 
       <dl className={styles.statsGrid}>
         <div className={styles.statCard}>
-          <dt>現在のトロフィー</dt>
-          <dd>🏆 {formatNumber(state.trophies)} 個</dd>
+          <dt>現在のクリアメダル</dt>
+          <dd>🏅 {formatNumber(state.medals)} 個</dd>
         </div>
         <div className={styles.statCard}>
-          <dt>転生で得られるトロフィー</dt>
+          <dt>転生で得られるクリアメダル</dt>
           <dd className={prestigeReady ? styles.highlight : ''}>
-            +{formatNumber(gainTrophies)} 個
+            +{formatNumber(gainMedals)} 個
           </dd>
         </div>
         <div className={styles.statCard}>
@@ -51,7 +51,7 @@ export function PrestigePanel() {
           </dd>
         </div>
         <div className={styles.statCard}>
-          <dt>次のトロフィーまで</dt>
+          <dt>次のクリアメダルまで</dt>
           <dd>あと {formatNumber(pointsToNext)} pt</dd>
         </div>
       </dl>
@@ -82,7 +82,7 @@ export function PrestigePanel() {
               新作ラッシュの確認
             </h3>
             <p className={styles.dialogGain}>
-              獲得トロフィー: <strong>+{formatNumber(gainTrophies)} 個</strong>（倍率 ×
+              獲得クリアメダル: <strong>+{formatNumber(gainMedals)} 個</strong>（倍率 ×
               {currentMultiplier.toFixed(2)} → ×{nextMultiplier.toFixed(2)}）
             </p>
             <div className={styles.resetListBox}>
@@ -95,7 +95,7 @@ export function PrestigePanel() {
               </ul>
             </div>
             <p className={styles.keepNote}>
-              ※ トロフィー・実績・累計クリック数・転生回数・全期間の累計獲得は保持されます。
+              ※ クリアメダル・実績・累計クリック数・転生回数・全期間の累計獲得は保持されます。
             </p>
             <div className={styles.dialogActions}>
               <button

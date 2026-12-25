@@ -1,0 +1,134 @@
+.panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.heading {
+  margin: 0 0 14px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emoji {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.owned {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.flavor {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--success);
+  font-variant-numeric: tabular-nums;
+}
+
+.buyButton {
+  flex-shrink: 0;
+  min-width: 96px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: var(--accent-strong);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: background-color 0.15s ease, transform 0.08s ease;
+}
+
+.buyButton:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.buyButton:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.buyButton:disabled {
+  background-color: var(--disabled-bg);
+  border-color: var(--border);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+.buyLabel {
+  font-size: 0.85rem;
+}
+
+.cost {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .buyButton {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}

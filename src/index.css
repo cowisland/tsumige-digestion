@@ -1,0 +1,37 @@
+:root {
+  color-scheme: dark;
+  --bg-page: #0f172a;
+  --bg-panel: #1e293b;
+  --bg-card: #273549;
+  --bg-card-hover: #334155;
+  --border: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent: #38bdf8;
+  --accent-strong: #0284c7;
+  --accent-hover: #0ea5e9;
+  --success: #4ade80;
+  --disabled-bg: #1e293b;
+  --disabled-text: #64748b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family:
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+}

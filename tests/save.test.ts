@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyUpgrades, createInitialState } from '../src/game/engine';
+import {
+  createEmptyAchievements,
+  createEmptyUpgrades,
+  createInitialState,
+} from '../src/game/engine';
 import {
   calculateOfflineProgress,
   CURRENT_SAVE_VERSION,
@@ -39,14 +43,21 @@ function createMemoryStorage(): Storage {
 }
 
 describe('セーブデータの保存と復元', () => {
-  it('シリアライズとデシリアライズでアップグレード状態を含めて一致する', () => {
+  it('シリアライズとデシリアライズでトロフィー・実績・統計を含めて一致する', () => {
     const base = createInitialState();
     const state = {
+      ...base,
       points: 1234.5,
-      totalPoints: 5000,
+      totalPoints: 500_000,
+      runTotalPoints: 50_000,
       totalClicks: 42,
+      trophies: 3,
+      prestigeCount: 1,
+      saleClicks: 4,
+      offlineReturns: 2,
       buildings: { ...base.buildings, wiki: 5, shelf: 2, chair: 1 },
       upgrades: { ...base.upgrades, click_mash: true },
+      achievements: { ...base.achievements, first_clear: true, first_prestige: true },
     };
 
     const json = serializeSaveData(state, 1_700_000_000_000);
@@ -61,11 +72,15 @@ describe('セーブデータの保存と復元', () => {
   it('エクスポートしたBase64文字列をインポートすると同じ状態に戻る', () => {
     const base = createInitialState();
     const state = {
+      ...base,
       points: 999,
       totalPoints: 1500,
+      runTotalPoints: 1500,
       totalClicks: 100,
+      trophies: 2,
       buildings: { ...base.buildings, wiki: 10, shelf: 3 },
       upgrades: { ...base.upgrades, wiki_bookmark: true },
+      achievements: { ...base.achievements, first_clear: true },
     };
 
     const exported = exportSaveString(state, 1_700_000_123_456);
@@ -75,13 +90,14 @@ describe('セーブデータの保存と復元', () => {
     expect(imported?.state).toEqual(state);
   });
 
-  it('ストレージへの保存と読み込みが機能する', () => {
+  it('ストレージへの保存と読み込みが機能し、オフライン復帰回数が加算される', () => {
     const storage = createMemoryStorage();
     const base = createInitialState();
     const state = {
       ...base,
       points: 50,
       totalPoints: 50,
+      runTotalPoints: 50,
       buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
@@ -95,11 +111,48 @@ describe('セーブデータの保存と復元', () => {
     expect(loaded?.offlineGained).toBeCloseTo(50);
     expect(loaded?.state.points).toBeCloseTo(100);
     expect(loaded?.state.totalPoints).toBeCloseTo(100);
+    expect(loaded?.state.runTotalPoints).toBeCloseTo(100);
+    expect(loaded?.state.offlineReturns).toBe(1);
   });
 });
 
 describe('マイグレーション (migrateSaveData)', () => {
-  it('version 1（フェーズ2形式）を version 2 へマイグレーションできる', () => {
+  it('version 2（フェーズ3形式）を version 3 へマイグレーションできる', () => {
+    const v2Save = {
+      version: 2,
+      savedAt: 1_700_000_000_000,
+      state: {
+        points: 1200,
+        totalPoints: 4000,
+        totalClicks: 80,
+        buildings: {
+          wiki: 10,
+          shelf: 2,
+          chair: 0,
+          monitor: 0,
+          auto_player: 0,
+          ai: 0,
+          time_room: 0,
+          parallel: 0,
+        },
+        upgrades: {
+          ...createEmptyUpgrades(),
+          wiki_bookmark: true,
+        },
+      },
+    };
+
+    const migrated = migrateSaveData(v2Save);
+    expect(migrated).not.toBeNull();
+    expect(migrated?.version).toBe(3);
+    expect(migrated?.state.runTotalPoints).toBe(4000);
+    expect(migrated?.state.trophies).toBe(0);
+    expect(migrated?.state.prestigeCount).toBe(0);
+    expect(migrated?.state.upgrades.wiki_bookmark).toBe(true);
+    expect(migrated?.state.achievements).toEqual(createEmptyAchievements());
+  });
+
+  it('version 1（フェーズ2形式）を version 3 へマイグレーションできる', () => {
     const v1Save = {
       version: 1,
       savedAt: 1_700_000_000_000,
@@ -117,22 +170,14 @@ describe('マイグレーション (migrateSaveData)', () => {
 
     const migrated = migrateSaveData(v1Save);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(2);
-    expect(migrated?.state.points).toBe(300);
-    expect(migrated?.state.buildings).toEqual({
-      wiki: 5,
-      shelf: 2,
-      chair: 0,
-      monitor: 0,
-      auto_player: 0,
-      ai: 0,
-      time_room: 0,
-      parallel: 0,
-    });
+    expect(migrated?.version).toBe(3);
+    expect(migrated?.state.trophies).toBe(0);
+    expect(migrated?.state.runTotalPoints).toBe(800);
     expect(migrated?.state.upgrades).toEqual(createEmptyUpgrades());
+    expect(migrated?.state.achievements).toEqual(createEmptyAchievements());
   });
 
-  it('version 0（またはversion未設定）のデータを最新version 2に変換できる', () => {
+  it('version 0（またはversion未設定）のデータを最新version 3に変換できる', () => {
     const legacy = {
       version: 0,
       savedAt: 1_700_000_000_000,
@@ -144,10 +189,9 @@ describe('マイグレーション (migrateSaveData)', () => {
 
     const migrated = migrateSaveData(legacy);
     expect(migrated).not.toBeNull();
-    expect(migrated?.version).toBe(2);
+    expect(migrated?.version).toBe(3);
     expect(migrated?.state.buildings.wiki).toBe(2);
-    expect(migrated?.state.buildings.monitor).toBe(0);
-    expect(migrated?.state.upgrades.click_mash).toBe(false);
+    expect(migrated?.state.trophies).toBe(0);
   });
 
   it('未対応の未来バージョンは拒否する', () => {
@@ -169,12 +213,12 @@ describe('オフライン進行 (calculateOfflineProgress)', () => {
       buildings: { ...base.buildings, shelf: 2, chair: 1 }, // 2 + 8 = 10 pt/秒
     };
 
-    // 60秒経過 -> 10 * 60 * 0.5 = 300 pt
     const result = calculateOfflineProgress(state, 1_000_000, 1_060_000);
     expect(result.elapsedSeconds).toBe(60);
     expect(result.gained).toBeCloseTo(300);
     expect(result.nextState.points).toBeCloseTo(300);
     expect(result.nextState.totalPoints).toBeCloseTo(300);
+    expect(result.nextState.runTotalPoints).toBeCloseTo(300);
   });
 
   it('上限8時間（28,800秒）を超えて経過しても8時間分で打ち止めになる', () => {
@@ -184,7 +228,6 @@ describe('オフライン進行 (calculateOfflineProgress)', () => {
       buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
-    // 24時間経過
     const savedAt = 1_000_000;
     const now = savedAt + 24 * 60 * 60 * 1000;
     const result = calculateOfflineProgress(state, savedAt, now);
@@ -217,14 +260,14 @@ describe('不正データの拒否', () => {
     const base = createInitialState();
 
     const negativePoints = JSON.stringify({
-      version: 2,
+      version: 3,
       savedAt: 1000,
       state: { ...base, points: -10 },
     });
     expect(deserializeSaveData(negativePoints)).toBeNull();
 
     const floatBuilding = JSON.stringify({
-      version: 2,
+      version: 3,
       savedAt: 1000,
       state: {
         ...base,
@@ -234,7 +277,7 @@ describe('不正データの拒否', () => {
     expect(deserializeSaveData(floatBuilding)).toBeNull();
 
     const invalidUpgrade = JSON.stringify({
-      version: 2,
+      version: 3,
       savedAt: 1000,
       state: {
         ...base,

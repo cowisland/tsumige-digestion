@@ -1,5 +1,13 @@
-import { BUILDINGS, UPGRADES, type BuildingId, type UpgradeId } from './data';
 import {
+  ACHIEVEMENTS,
+  BUILDINGS,
+  UPGRADES,
+  type AchievementId,
+  type BuildingId,
+  type UpgradeId,
+} from './data';
+import {
+  createEmptyAchievements,
   createEmptyBuildings,
   createEmptyUpgrades,
   getTotalProductionPerSecond,
@@ -7,7 +15,7 @@ import {
 } from './engine';
 
 export const SAVE_KEY = 'tsumige-digestion-save';
-export const CURRENT_SAVE_VERSION = 2;
+export const CURRENT_SAVE_VERSION = 3;
 export const OFFLINE_EFFICIENCY = 0.5;
 export const MAX_OFFLINE_SECONDS = 8 * 60 * 60; // 8時間
 
@@ -31,6 +39,10 @@ function isValidNonNegativeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
+function isValidNonNegativeInteger(value: unknown): value is number {
+  return isValidNonNegativeNumber(value) && Number.isInteger(value);
+}
+
 function parseBuildings(raw: unknown): Record<BuildingId, number> | null {
   if (!isPlainObject(raw)) {
     return null;
@@ -43,7 +55,7 @@ function parseBuildings(raw: unknown): Record<BuildingId, number> | null {
       result[def.id] = 0;
       continue;
     }
-    if (!isValidNonNegativeNumber(val) || !Number.isInteger(val)) {
+    if (!isValidNonNegativeInteger(val)) {
       return null;
     }
     result[def.id] = val;
@@ -74,17 +86,52 @@ function parseUpgrades(raw: unknown): Record<UpgradeId, boolean> | null {
   return result;
 }
 
-function parseGameState(raw: unknown, requireUpgrades: boolean): GameState | null {
+function parseAchievements(raw: unknown): Record<AchievementId, boolean> | null {
+  if (raw === undefined) {
+    return createEmptyAchievements();
+  }
   if (!isPlainObject(raw)) {
     return null;
   }
 
-  const { points, totalPoints, totalClicks, buildings, upgrades } = raw;
+  const result = createEmptyAchievements();
+  for (const def of ACHIEVEMENTS) {
+    const val = raw[def.id];
+    if (val === undefined) {
+      result[def.id] = false;
+      continue;
+    }
+    if (typeof val !== 'boolean') {
+      return null;
+    }
+    result[def.id] = val;
+  }
+  return result;
+}
+
+function parseGameState(raw: unknown, version: number): GameState | null {
+  if (!isPlainObject(raw)) {
+    return null;
+  }
+
+  const {
+    points,
+    totalPoints,
+    runTotalPoints,
+    totalClicks,
+    trophies,
+    prestigeCount,
+    saleClicks,
+    offlineReturns,
+    buildings,
+    upgrades,
+    achievements,
+  } = raw;
+
   if (
     !isValidNonNegativeNumber(points) ||
     !isValidNonNegativeNumber(totalPoints) ||
-    !isValidNonNegativeNumber(totalClicks) ||
-    !Number.isInteger(totalClicks)
+    !isValidNonNegativeInteger(totalClicks)
   ) {
     return null;
   }
@@ -94,7 +141,7 @@ function parseGameState(raw: unknown, requireUpgrades: boolean): GameState | nul
     return null;
   }
 
-  if (requireUpgrades && upgrades === undefined) {
+  if (version >= 2 && upgrades === undefined) {
     return null;
   }
   const parsedUpgrades = parseUpgrades(upgrades);
@@ -102,17 +149,41 @@ function parseGameState(raw: unknown, requireUpgrades: boolean): GameState | nul
     return null;
   }
 
+  if (version >= 3) {
+    if (
+      !isValidNonNegativeNumber(runTotalPoints) ||
+      !isValidNonNegativeInteger(trophies) ||
+      !isValidNonNegativeInteger(prestigeCount) ||
+      !isValidNonNegativeInteger(saleClicks) ||
+      !isValidNonNegativeInteger(offlineReturns) ||
+      achievements === undefined
+    ) {
+      return null;
+    }
+  }
+
+  const parsedAchievements = parseAchievements(achievements);
+  if (!parsedAchievements) {
+    return null;
+  }
+
   return {
     points,
     totalPoints,
+    runTotalPoints: isValidNonNegativeNumber(runTotalPoints) ? runTotalPoints : totalPoints,
     totalClicks,
+    trophies: isValidNonNegativeInteger(trophies) ? trophies : 0,
+    prestigeCount: isValidNonNegativeInteger(prestigeCount) ? prestigeCount : 0,
+    saleClicks: isValidNonNegativeInteger(saleClicks) ? saleClicks : 0,
+    offlineReturns: isValidNonNegativeInteger(offlineReturns) ? offlineReturns : 0,
     buildings: parsedBuildings,
     upgrades: parsedUpgrades,
+    achievements: parsedAchievements,
   };
 }
 
 /**
- * 読み込んだセーブデータを最新バージョン（v2）へマイグレーションする。
+ * 読み込んだセーブデータを最新バージョン（v3）へマイグレーションする。
  * 不正なデータや未対応の未来バージョンの場合は null を返す。
  */
 export function migrateSaveData(raw: unknown): SaveData | null {
@@ -125,7 +196,7 @@ export function migrateSaveData(raw: unknown): SaveData | null {
   // version 0（または version フィールドがない初期形式）からのマイグレーション
   if (version === undefined || version === 0) {
     const legacyStateSource = isPlainObject(raw.state) ? raw.state : raw;
-    const state = parseGameState(legacyStateSource, false);
+    const state = parseGameState(legacyStateSource, 0);
     if (!state) {
       return null;
     }
@@ -137,47 +208,24 @@ export function migrateSaveData(raw: unknown): SaveData | null {
     };
   }
 
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+  if (!isValidNonNegativeInteger(version) || version > CURRENT_SAVE_VERSION) {
     return null;
   }
 
-  if (version > CURRENT_SAVE_VERSION) {
+  if (!isValidNonNegativeNumber(raw.savedAt)) {
     return null;
   }
 
-  // version 1（フェーズ2形式）から version 2 へのマイグレーション
-  if (version === 1) {
-    if (!isValidNonNegativeNumber(raw.savedAt)) {
-      return null;
-    }
-    const state = parseGameState(raw.state, false);
-    if (!state) {
-      return null;
-    }
-    return {
-      version: CURRENT_SAVE_VERSION,
-      savedAt: raw.savedAt,
-      state,
-    };
+  const state = parseGameState(raw.state, version);
+  if (!state) {
+    return null;
   }
 
-  // version 2（現行形式）
-  if (version === 2) {
-    if (!isValidNonNegativeNumber(raw.savedAt)) {
-      return null;
-    }
-    const state = parseGameState(raw.state, true);
-    if (!state) {
-      return null;
-    }
-    return {
-      version: CURRENT_SAVE_VERSION,
-      savedAt: raw.savedAt,
-      state,
-    };
-  }
-
-  return null;
+  return {
+    version: CURRENT_SAVE_VERSION,
+    savedAt: raw.savedAt,
+    state,
+  };
 }
 
 /** GameState を JSON 文字列へシリアライズする */
@@ -280,6 +328,8 @@ export function calculateOfflineProgress(
       ...state,
       points: state.points + gained,
       totalPoints: state.totalPoints + gained,
+      runTotalPoints: state.runTotalPoints + gained,
+      offlineReturns: state.offlineReturns + 1,
     },
     gained,
     elapsedSeconds,

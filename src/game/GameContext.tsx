@@ -7,12 +7,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { type BuildingId, type UpgradeId } from './data';
+import { ACHIEVEMENTS, type AchievementId, type BuildingId, type UpgradeId } from './data';
 import {
   buyBuilding,
   buyUpgrade,
+  checkAchievements,
   clickGame,
   createInitialState,
+  performPrestige,
   tickGame,
   type BuyAmount,
   type GameState,
@@ -29,10 +31,11 @@ type GameAction =
   | { type: 'CLICK' }
   | { type: 'BUY_BUILDING'; buildingId: BuildingId; amount: BuyAmount }
   | { type: 'BUY_UPGRADE'; upgradeId: UpgradeId }
+  | { type: 'PRESTIGE' }
   | { type: 'TICK'; elapsedSeconds: number }
   | { type: 'REPLACE_STATE'; nextState: GameState };
 
-function gameReducer(state: GameState, action: GameAction): GameState {
+function applyAction(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'CLICK':
       return clickGame(state);
@@ -40,6 +43,8 @@ function gameReducer(state: GameState, action: GameAction): GameState {
       return buyBuilding(state, action.buildingId, action.amount);
     case 'BUY_UPGRADE':
       return buyUpgrade(state, action.upgradeId);
+    case 'PRESTIGE':
+      return performPrestige(state);
     case 'TICK':
       return tickGame(state, action.elapsedSeconds);
     case 'REPLACE_STATE':
@@ -49,9 +54,22 @@ function gameReducer(state: GameState, action: GameAction): GameState {
   }
 }
 
+function gameReducer(state: GameState, action: GameAction): GameState {
+  const next = applyAction(state, action);
+  if (next === state) {
+    return state;
+  }
+  return checkAchievements(next).nextState;
+}
+
 export interface OfflineReward {
   gained: number;
   seconds: number;
+}
+
+export interface AchievementToastItem {
+  key: number;
+  id: AchievementId;
 }
 
 export type ImportResult = { ok: true } | { ok: false; error: string };
@@ -59,10 +77,13 @@ export type ImportResult = { ok: true } | { ok: false; error: string };
 interface GameContextValue {
   state: GameState;
   offlineReward: OfflineReward | null;
+  toasts: AchievementToastItem[];
   dismissOfflineReward: () => void;
+  dismissToast: (key: number) => void;
   playClick: () => void;
   purchaseBuilding: (buildingId: BuildingId, amount?: BuyAmount) => void;
   purchaseUpgrade: (upgradeId: UpgradeId) => void;
+  executePrestige: () => void;
   exportData: () => string;
   importData: (encoded: string) => ImportResult;
   hardReset: () => void;
@@ -73,6 +94,7 @@ const GameContext = createContext<GameContextValue | null>(null);
 interface InitialBootstrap {
   state: GameState;
   offlineReward: OfflineReward | null;
+  initialUnlocked: AchievementId[];
 }
 
 function loadInitialBootstrap(): InitialBootstrap {
@@ -81,15 +103,18 @@ function loadInitialBootstrap(): InitialBootstrap {
     return {
       state: createInitialState(),
       offlineReward: null,
+      initialUnlocked: [],
     };
   }
 
+  const checked = checkAchievements(loaded.state);
   return {
-    state: loaded.state,
+    state: checked.nextState,
     offlineReward:
       loaded.offlineGained > 0
         ? { gained: loaded.offlineGained, seconds: loaded.offlineSeconds }
         : null,
+    initialUnlocked: checked.newlyUnlocked,
   };
 }
 
@@ -104,8 +129,66 @@ export function GameProvider({ children }: { children: ReactNode }) {
     bootstrapRef.current.offlineReward,
   );
 
+  const toastSeqRef = useRef(0);
+  const [toasts, setToasts] = useState<AchievementToastItem[]>(() =>
+    bootstrapRef.current!.initialUnlocked.map((id) => {
+      toastSeqRef.current += 1;
+      return { key: toastSeqRef.current, id };
+    }),
+  );
+
+  const prevAchievementsRef = useRef(state.achievements);
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  // 新たに解放された実績を検知してトースト表示（4秒後に自動消去）
+  useEffect(() => {
+    const prev = prevAchievementsRef.current;
+    const newlyUnlocked: AchievementId[] = [];
+
+    for (const def of ACHIEVEMENTS) {
+      if (!prev[def.id] && state.achievements[def.id]) {
+        newlyUnlocked.push(def.id);
+      }
+    }
+    prevAchievementsRef.current = state.achievements;
+
+    if (newlyUnlocked.length === 0) {
+      return;
+    }
+
+    const added: AchievementToastItem[] = newlyUnlocked.map((id) => {
+      toastSeqRef.current += 1;
+      return { key: toastSeqRef.current, id };
+    });
+
+    setToasts((current) => [...current, ...added]);
+
+    const addedKeys = new Set(added.map((item) => item.key));
+    const timerId = window.setTimeout(() => {
+      setToasts((current) => current.filter((item) => !addedKeys.has(item.key)));
+    }, 4000);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [state.achievements]);
+
+  // 初回起動時のオフライン復帰トーストの自動消去
+  useEffect(() => {
+    if (toasts.length === 0) {
+      return;
+    }
+    const keys = new Set(toasts.map((t) => t.key));
+    const timerId = window.setTimeout(() => {
+      setToasts((current) => current.filter((item) => !keys.has(item.key)));
+    }, 4000);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+    // 初回マウント時のみ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ゲームループ（100msごと、経過時間ベース）
   useEffect(() => {
@@ -149,7 +232,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const purchaseBuilding = (buildingId: BuildingId, amount: BuyAmount = 1) => {
-    const nextState = buyBuilding(stateRef.current, buildingId, amount);
+    const nextState = checkAchievements(
+      buyBuilding(stateRef.current, buildingId, amount),
+    ).nextState;
     if (nextState === stateRef.current) {
       return;
     }
@@ -159,12 +244,24 @@ export function GameProvider({ children }: { children: ReactNode }) {
   };
 
   const purchaseUpgrade = (upgradeId: UpgradeId) => {
-    const nextState = buyUpgrade(stateRef.current, upgradeId);
+    const nextState = checkAchievements(
+      buyUpgrade(stateRef.current, upgradeId),
+    ).nextState;
     if (nextState === stateRef.current) {
       return;
     }
     stateRef.current = nextState;
     dispatch({ type: 'BUY_UPGRADE', upgradeId });
+    saveToStorage(nextState);
+  };
+
+  const executePrestige = () => {
+    const nextState = checkAchievements(performPrestige(stateRef.current)).nextState;
+    if (nextState === stateRef.current) {
+      return;
+    }
+    stateRef.current = nextState;
+    dispatch({ type: 'PRESTIGE' });
     saveToStorage(nextState);
   };
 
@@ -179,6 +276,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       };
     }
 
+    prevAchievementsRef.current = parsed.state.achievements;
     stateRef.current = parsed.state;
     dispatch({ type: 'REPLACE_STATE', nextState: parsed.state });
     saveToStorage(parsed.state);
@@ -189,18 +287,27 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const hardReset = () => {
     const fresh = createInitialState();
     clearStorage();
+    prevAchievementsRef.current = fresh.achievements;
     stateRef.current = fresh;
     dispatch({ type: 'REPLACE_STATE', nextState: fresh });
     setOfflineReward(null);
+    setToasts([]);
+  };
+
+  const dismissToast = (key: number) => {
+    setToasts((current) => current.filter((item) => item.key !== key));
   };
 
   const value: GameContextValue = {
     state,
     offlineReward,
+    toasts,
     dismissOfflineReward: () => setOfflineReward(null),
+    dismissToast,
     playClick: () => dispatch({ type: 'CLICK' }),
     purchaseBuilding,
     purchaseUpgrade,
+    executePrestige,
     exportData,
     importData,
     hardReset,

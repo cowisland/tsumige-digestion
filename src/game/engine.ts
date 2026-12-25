@@ -1,10 +1,14 @@
 import {
+  ACHIEVEMENTS,
   BUILDING_MAP,
   BUILDINGS,
   COST_GROWTH_RATE,
   MILESTONE_THRESHOLDS,
+  PRESTIGE_THRESHOLD,
+  TROPHY_BONUS_PER_UNIT,
   UPGRADE_MAP,
   UPGRADES,
+  type AchievementId,
   type BuildingId,
   type UpgradeId,
 } from './data';
@@ -13,10 +17,18 @@ export type BuyAmount = 1 | 10;
 
 export interface GameState {
   points: number;
+  /** 全期間の累計獲得ポイント（転生で保持） */
   totalPoints: number;
+  /** この周回の累計獲得ポイント（転生でリセット） */
+  runTotalPoints: number;
   totalClicks: number;
+  trophies: number;
+  prestigeCount: number;
+  saleClicks: number;
+  offlineReturns: number;
   buildings: Record<BuildingId, number>;
   upgrades: Record<UpgradeId, boolean>;
+  achievements: Record<AchievementId, boolean>;
 }
 
 /** 初期の設備所持数マップを生成する */
@@ -41,14 +53,31 @@ export function createEmptyUpgrades(): Record<UpgradeId, boolean> {
   );
 }
 
+/** 初期の実績解除状態マップを生成する */
+export function createEmptyAchievements(): Record<AchievementId, boolean> {
+  return ACHIEVEMENTS.reduce(
+    (acc, def) => {
+      acc[def.id] = false;
+      return acc;
+    },
+    {} as Record<AchievementId, boolean>,
+  );
+}
+
 /** ゲームの初期状態を生成する */
 export function createInitialState(): GameState {
   return {
     points: 0,
     totalPoints: 0,
+    runTotalPoints: 0,
     totalClicks: 0,
+    trophies: 0,
+    prestigeCount: 0,
+    saleClicks: 0,
+    offlineReturns: 0,
     buildings: createEmptyBuildings(),
     upgrades: createEmptyUpgrades(),
+    achievements: createEmptyAchievements(),
   };
 }
 
@@ -56,7 +85,7 @@ export function createInitialState(): GameState {
 export function isBuildingUnlocked(state: GameState, buildingId: BuildingId): boolean {
   const def = BUILDING_MAP[buildingId];
   const owned = state.buildings[buildingId] ?? 0;
-  return owned > 0 || state.totalPoints >= def.baseCost / 2;
+  return owned > 0 || state.runTotalPoints >= def.baseCost / 2;
 }
 
 /** 指定した設備の次回1台購入コストを計算する */
@@ -148,6 +177,12 @@ export function getGlobalMultiplier(state: GameState): number {
   return 1 + bonus;
 }
 
+/** トロフィーによる永続倍率（1 + 0.02 × トロフィー数）を計算する */
+export function getTrophyMultiplier(trophies: number): number {
+  const safeTrophies = Math.max(0, Math.floor(trophies));
+  return 1 + TROPHY_BONUS_PER_UNIT * safeTrophies;
+}
+
 /** 設備1台あたりの現在の消化速度（pt/秒）を計算する */
 export function getBuildingUnitProduction(
   state: GameState,
@@ -158,7 +193,8 @@ export function getBuildingUnitProduction(
   const milestoneMult = getMilestoneMultiplier(owned);
   const upgradeMult = getBuildingUpgradeMultiplier(state, buildingId);
   const globalMult = getGlobalMultiplier(state);
-  return def.baseProduction * milestoneMult * upgradeMult * globalMult;
+  const trophyMult = getTrophyMultiplier(state.trophies);
+  return def.baseProduction * milestoneMult * upgradeMult * globalMult * trophyMult;
 }
 
 /** 指定した設備の合計消化速度（pt/秒）を計算する */
@@ -178,7 +214,7 @@ export function getTotalProductionPerSecond(state: GameState): number {
   return BUILDINGS.reduce((sum, def) => sum + getBuildingProduction(state, def.id), 0);
 }
 
-/** 1クリックあたりの獲得ポイントを計算する */
+/** 1クリックあたりの獲得ポイントを計算する（トロフィー倍率も適用） */
 export function getClickPower(state: GameState): number {
   let add = 0;
   let multiplier = 1;
@@ -194,7 +230,7 @@ export function getClickPower(state: GameState): number {
     }
   }
 
-  return (1 + add) * multiplier;
+  return (1 + add) * multiplier * getTrophyMultiplier(state.trophies);
 }
 
 /** 設備が指定数購入可能かどうかを判定する */
@@ -214,6 +250,7 @@ export function clickGame(state: GameState): GameState {
     ...state,
     points: state.points + gain,
     totalPoints: state.totalPoints + gain,
+    runTotalPoints: state.runTotalPoints + gain,
     totalClicks: state.totalClicks + 1,
   };
 }
@@ -251,7 +288,7 @@ export function isUpgradeUnlocked(state: GameState, upgradeId: UpgradeId): boole
     case 'clicks':
       return state.totalClicks >= condition.count;
     case 'totalPoints':
-      return state.totalPoints >= condition.amount;
+      return state.runTotalPoints >= condition.amount;
   }
 }
 
@@ -298,5 +335,114 @@ export function tickGame(state: GameState, elapsedSeconds: number): GameState {
     ...state,
     points: state.points + gained,
     totalPoints: state.totalPoints + gained,
+    runTotalPoints: state.runTotalPoints + gained,
+  };
+}
+
+/** 周回累計獲得から獲得できるトロフィー数を計算する */
+export function calculatePrestigeGain(runTotalPoints: number): number {
+  if (!Number.isFinite(runTotalPoints) || runTotalPoints < PRESTIGE_THRESHOLD) {
+    return 0;
+  }
+  return Math.floor(Math.sqrt(runTotalPoints / PRESTIGE_THRESHOLD));
+}
+
+/** 次のトロフィー獲得までに必要な残り周回累計獲得ポイントを計算する */
+export function getPointsForNextTrophy(runTotalPoints: number): number {
+  const safeRunTotal = Math.max(0, Number.isFinite(runTotalPoints) ? runTotalPoints : 0);
+  const currentGain = calculatePrestigeGain(safeRunTotal);
+  const nextThreshold = Math.pow(currentGain + 1, 2) * PRESTIGE_THRESHOLD;
+  return Math.max(0, nextThreshold - safeRunTotal);
+}
+
+/** 転生可能かどうかを判定する */
+export function canPrestige(state: GameState): boolean {
+  return calculatePrestigeGain(state.runTotalPoints) > 0;
+}
+
+/** 転生「新作ラッシュ」を実行した後の状態を返す */
+export function performPrestige(state: GameState): GameState {
+  const gain = calculatePrestigeGain(state.runTotalPoints);
+  if (gain <= 0) {
+    return state;
+  }
+
+  return {
+    ...state,
+    points: 0,
+    runTotalPoints: 0,
+    trophies: state.trophies + gain,
+    prestigeCount: state.prestigeCount + 1,
+    buildings: createEmptyBuildings(),
+    upgrades: createEmptyUpgrades(),
+  };
+}
+
+/** 所有している設備の合計台数を計算する */
+export function getTotalBuildingsCount(state: GameState): number {
+  return BUILDINGS.reduce((sum, def) => sum + (state.buildings[def.id] ?? 0), 0);
+}
+
+/** 指定した実績の達成条件を満たしているかを判定する */
+export function isAchievementConditionMet(
+  state: GameState,
+  achievementId: AchievementId,
+): boolean {
+  const totalBuildings = getTotalBuildingsCount(state);
+  switch (achievementId) {
+    case 'first_clear':
+      return state.totalPoints >= 1;
+    case 'digestion_10':
+      return state.totalPoints >= 10;
+    case 'digestion_100':
+      return state.totalPoints >= 100;
+    case 'digestion_1000':
+      return state.totalPoints >= 1_000;
+    case 'digestion_10000':
+      return state.totalPoints >= 10_000;
+    case 'buildings_50':
+      return totalBuildings >= 50;
+    case 'buildings_200':
+      return totalBuildings >= 200;
+    case 'first_prestige':
+      return state.prestigeCount >= 1;
+    case 'sale_10':
+      return state.saleClicks >= 10;
+    case 'offline_return':
+      return state.offlineReturns >= 1;
+  }
+}
+
+/** 未解除の実績をチェックして更新し、今回新たに解除された実績ID一覧を返す */
+export function checkAchievements(state: GameState): {
+  nextState: GameState;
+  newlyUnlocked: AchievementId[];
+} {
+  const newlyUnlocked: AchievementId[] = [];
+
+  for (const def of ACHIEVEMENTS) {
+    if (state.achievements[def.id]) {
+      continue;
+    }
+    if (isAchievementConditionMet(state, def.id)) {
+      newlyUnlocked.push(def.id);
+    }
+  }
+
+  if (newlyUnlocked.length === 0) {
+    return { nextState: state, newlyUnlocked };
+  }
+
+  const nextAchievements = { ...state.achievements };
+  for (const id of newlyUnlocked) {
+    nextAchievements[id] = true;
+  }
+
+  return {
+    nextState: {
+      ...state,
+      achievements: nextAchievements,
+    },
+    newlyUnlocked,
   };
 }

@@ -23,6 +23,12 @@ export const COST_GROWTH_RATE = 1.15;
 /** マイルストーン閾値（到達ごとに該当設備の消化速度 ×2） */
 export const MILESTONE_THRESHOLDS = [10, 25, 50, 100] as const;
 
+/** 転生に必要な周回累計獲得ポイント */
+export const PRESTIGE_THRESHOLD = 1_000_000;
+
+/** トロフィー1個あたりの消化速度ボーナス（+2%） */
+export const TROPHY_BONUS_PER_UNIT = 0.02;
+
 /** 設備定義一覧（8種） */
 export const BUILDINGS: readonly BuildingDefinition[] = [
   {
@@ -221,4 +227,95 @@ export const UPGRADE_MAP: Record<UpgradeId, UpgradeDefinition> = UPGRADES.reduce
     return acc;
   },
   {} as Record<UpgradeId, UpgradeDefinition>,
+);
+
+export type AchievementId =
+  | 'first_clear'
+  | 'digestion_10'
+  | 'digestion_100'
+  | 'digestion_1000'
+  | 'digestion_10000'
+  | 'buildings_50'
+  | 'buildings_200'
+  | 'first_prestige'
+  | 'sale_10'
+  | 'offline_return';
+
+export interface AchievementDefinition {
+  id: AchievementId;
+  name: string;
+  emoji: string;
+  description: string;
+}
+
+/** 実績定義一覧（10種） */
+export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
+  {
+    id: 'first_clear',
+    name: '初クリア',
+    emoji: '🎉',
+    description: '累計獲得 1 pt を達成する',
+  },
+  {
+    id: 'digestion_10',
+    name: '積みゲー10本消化',
+    emoji: '📚',
+    description: '累計獲得 10 pt を達成する',
+  },
+  {
+    id: 'digestion_100',
+    name: '積みゲー100本消化',
+    emoji: '📦',
+    description: '累計獲得 100 pt を達成する',
+  },
+  {
+    id: 'digestion_1000',
+    name: '積みゲー1,000本消化',
+    emoji: '🏰',
+    description: '累計獲得 1,000 pt を達成する',
+  },
+  {
+    id: 'digestion_10000',
+    name: '積みゲー10,000本消化',
+    emoji: '🚀',
+    description: '累計獲得 10,000 pt を達成する',
+  },
+  {
+    id: 'buildings_50',
+    name: '設備コレクター',
+    emoji: '🔧',
+    description: '設備を合計50台所有する',
+  },
+  {
+    id: 'buildings_200',
+    name: '消化工場長',
+    emoji: '🏭',
+    description: '設備を合計200台所有する',
+  },
+  {
+    id: 'first_prestige',
+    name: '新作ラッシュ',
+    emoji: '🏆',
+    description: '初めて転生を行う',
+  },
+  {
+    id: 'sale_10',
+    name: 'セールハンター',
+    emoji: '🏷️',
+    description: 'セールバッジを10回クリックする',
+  },
+  {
+    id: 'offline_return',
+    name: '留守番消化',
+    emoji: '🌙',
+    description: 'オフライン進行で復帰する',
+  },
+] as const;
+
+export const ACHIEVEMENT_MAP: Record<AchievementId, AchievementDefinition> = ACHIEVEMENTS.reduce(
+  (acc, def) => {
+    acc[def.id] = def;
+    return acc;
+  },
+  {} as Record<AchievementId, AchievementDefinition>,
 );

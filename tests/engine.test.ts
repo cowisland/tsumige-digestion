@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, UPGRADES } from '../src/game/data';
+import { ACHIEVEMENTS, BUILDINGS, UPGRADES } from '../src/game/data';
 import {
   buyBuilding,
   buyUpgrade,
+  calculatePrestigeGain,
   canBuyBuilding,
   canBuyUpgrade,
+  canPrestige,
+  checkAchievements,
   clickGame,
   createInitialState,
   getBuildingCost,
@@ -14,23 +17,27 @@ import {
   getGlobalMultiplier,
   getMilestoneMultiplier,
   getNextMilestone,
+  getPointsForNextTrophy,
   getTotalProductionPerSecond,
+  getTrophyMultiplier,
   isBuildingUnlocked,
   isUpgradeUnlocked,
+  performPrestige,
   tickGame,
 } from '../src/game/engine';
 
 describe('設備定義・解放・コスト計算', () => {
-  it('設備が8種定義されている', () => {
+  it('設備8種・アップグレード8種・実績10種が定義されている', () => {
     expect(BUILDINGS).toHaveLength(8);
     expect(UPGRADES).toHaveLength(8);
+    expect(ACHIEVEMENTS).toHaveLength(10);
   });
 
-  it('累計獲得が初期コストの半分に達すると設備が解放される', () => {
+  it('周回累計獲得が初期コストの半分に達すると設備が解放される', () => {
     const state = createInitialState();
     expect(isBuildingUnlocked(state, 'wiki')).toBe(false);
-    expect(isBuildingUnlocked({ ...state, totalPoints: 7.5 }, 'wiki')).toBe(true);
-    expect(isBuildingUnlocked({ ...state, totalPoints: 50 }, 'shelf')).toBe(true);
+    expect(isBuildingUnlocked({ ...state, runTotalPoints: 7.5 }, 'wiki')).toBe(true);
+    expect(isBuildingUnlocked({ ...state, runTotalPoints: 50 }, 'shelf')).toBe(true);
   });
 
   it('1台購入コストは所持数に応じて1.15倍（切り上げ）で増加する', () => {
@@ -41,15 +48,18 @@ describe('設備定義・解放・コスト計算', () => {
   });
 
   it('x10購入のコストは等比数列の和で計算され、10台分払えるときだけ買える', () => {
-    // 15 * (1.15^10 - 1) / (1.15 - 1) = 304.5557... -> 305
-    const cost10 = getBulkBuildingCost('wiki', 0, 10);
-    expect(cost10).toBe(305);
+    // owned=0: 15 * (1.15^10 - 1) / 0.15 = 304.5557... -> 305
+    expect(getBulkBuildingCost('wiki', 0, 10)).toBe(305);
+    // owned=5: 15 * 1.15^5 * (1.15^10 - 1) / 0.15 = 612.569... -> 613
+    expect(getBulkBuildingCost('wiki', 5, 10)).toBe(613);
+    // shelf owned=0: 100 * (1.15^10 - 1) / 0.15 = 2030.37... -> 2031
+    expect(getBulkBuildingCost('shelf', 0, 10)).toBe(2031);
 
-    const insufficient = { ...createInitialState(), points: 304, totalPoints: 304 };
+    const insufficient = { ...createInitialState(), points: 304, runTotalPoints: 304 };
     expect(canBuyBuilding(insufficient, 'wiki', 10)).toBe(false);
     expect(buyBuilding(insufficient, 'wiki', 10)).toBe(insufficient);
 
-    const sufficient = { ...createInitialState(), points: 305, totalPoints: 305 };
+    const sufficient = { ...createInitialState(), points: 305, runTotalPoints: 305 };
     expect(canBuyBuilding(sufficient, 'wiki', 10)).toBe(true);
     const after = buyBuilding(sufficient, 'wiki', 10);
     expect(after.points).toBe(0);
@@ -88,6 +98,7 @@ describe('購入式アップグレード', () => {
       ...base,
       points: 10_000,
       totalPoints: 10_000,
+      runTotalPoints: 10_000,
       totalClicks: 100,
       buildings: { ...base.buildings, wiki: 10 },
     };
@@ -96,7 +107,6 @@ describe('購入式アップグレード', () => {
     expect(isUpgradeUnlocked(unlockedState, 'click_mash')).toBe(true);
     expect(isUpgradeUnlocked(unlockedState, 'finger_cot')).toBe(false);
 
-    // 攻略Wikiのブックマーク購入で wiki がさらに ×2（マイルストーン×2 と合わせて ×4）
     const afterWikiUp = buyUpgrade(unlockedState, 'wiki_bookmark');
     expect(afterWikiUp.upgrades.wiki_bookmark).toBe(true);
     expect(afterWikiUp.points).toBe(9_000);
@@ -110,6 +120,7 @@ describe('購入式アップグレード', () => {
       ...base,
       points: 20_000,
       totalPoints: 20_000,
+      runTotalPoints: 20_000,
       totalClicks: 1_000,
     };
 
@@ -131,6 +142,7 @@ describe('購入式アップグレード', () => {
       ...base,
       points: 10_000_000,
       totalPoints: 10_000_000,
+      runTotalPoints: 10_000_000,
       buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
@@ -144,5 +156,101 @@ describe('購入式アップグレード', () => {
 
     const afterTick = tickGame(next, 10);
     expect(afterTick.points).toBeCloseTo(next.points + 14.5);
+  });
+});
+
+describe('転生「新作ラッシュ」', () => {
+  it('周回累計獲得からトロフィー獲得数と次トロフィーまでの残量を計算できる', () => {
+    expect(calculatePrestigeGain(999_999)).toBe(0);
+    expect(calculatePrestigeGain(1_000_000)).toBe(1);
+    expect(calculatePrestigeGain(4_000_000)).toBe(2);
+    expect(calculatePrestigeGain(100_000_000)).toBe(10);
+
+    expect(getPointsForNextTrophy(0)).toBe(1_000_000);
+    expect(getPointsForNextTrophy(1_000_000)).toBe(3_000_000); // 次は4,000,000
+    expect(getPointsForNextTrophy(4_000_000)).toBe(5_000_000); // 次は9,000,000
+  });
+
+  it('トロフィー倍率（1 + 0.02 * トロフィー数）が消化速度とクリックの両方に適用される', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      trophies: 10, // +20% -> 1.2倍
+      buildings: { ...base.buildings, shelf: 1 }, // 1 * 1.2 = 1.2 pt/秒
+    };
+
+    expect(getTrophyMultiplier(10)).toBeCloseTo(1.2);
+    expect(getTotalProductionPerSecond(state)).toBeCloseTo(1.2);
+    expect(getClickPower(state)).toBeCloseTo(1.2);
+  });
+
+  it('転生すると設備・ポイント・アップグレード・周回累計がリセットされ、トロフィー・実績・統計が保持される', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      points: 500_000,
+      totalPoints: 5_000_000,
+      runTotalPoints: 4_000_000, // トロフィー +2
+      totalClicks: 250,
+      trophies: 3,
+      prestigeCount: 1,
+      buildings: { ...base.buildings, wiki: 20, shelf: 10 },
+      upgrades: { ...base.upgrades, click_mash: true, wiki_bookmark: true },
+      achievements: { ...base.achievements, first_clear: true },
+    };
+
+    expect(canPrestige(state)).toBe(true);
+    const next = performPrestige(state);
+
+    expect(next.points).toBe(0);
+    expect(next.runTotalPoints).toBe(0);
+    expect(next.buildings.wiki).toBe(0);
+    expect(next.buildings.shelf).toBe(0);
+    expect(next.upgrades.click_mash).toBe(false);
+    expect(next.upgrades.wiki_bookmark).toBe(false);
+
+    expect(next.trophies).toBe(5);
+    expect(next.prestigeCount).toBe(2);
+    expect(next.totalPoints).toBe(5_000_000);
+    expect(next.totalClicks).toBe(250);
+    expect(next.achievements.first_clear).toBe(true);
+  });
+
+  it('周回累計100万未満では転生できない', () => {
+    const state = { ...createInitialState(), runTotalPoints: 999_999 };
+    expect(canPrestige(state)).toBe(false);
+    expect(performPrestige(state)).toBe(state);
+  });
+});
+
+describe('実績システム (checkAchievements)', () => {
+  it('条件達成で実績が解放され、2回目以降は再通知されない', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      totalPoints: 1_500,
+      prestigeCount: 1,
+      offlineReturns: 1,
+      saleClicks: 10,
+      buildings: { ...base.buildings, wiki: 50 },
+    };
+
+    const first = checkAchievements(state);
+    expect(first.newlyUnlocked).toEqual([
+      'first_clear',
+      'digestion_10',
+      'digestion_100',
+      'digestion_1000',
+      'buildings_50',
+      'first_prestige',
+      'sale_10',
+      'offline_return',
+    ]);
+    expect(first.nextState.achievements.first_prestige).toBe(true);
+    expect(first.nextState.achievements.digestion_10000).toBe(false);
+
+    const second = checkAchievements(first.nextState);
+    expect(second.newlyUnlocked).toEqual([]);
+    expect(second.nextState).toBe(first.nextState);
   });
 });

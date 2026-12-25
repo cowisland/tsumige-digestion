@@ -16,6 +16,9 @@ import {
   getCharacterPose,
   getParallelCloneCount,
   getShelfTierCount,
+  getTimeOfDay,
+  rollWeather,
+  TIME_PHASE_DURATION_MS,
 } from '../src/game/roomState';
 
 describe('部屋シーン状態ヘルパー', () => {
@@ -77,5 +80,33 @@ describe('部屋シーン状態ヘルパー', () => {
         expect(row).toHaveLength(sprite.width);
       }
     }
+  });
+
+  it('時間帯は2分ごとに朝→昼→夕方→夜で循環し、間隔も注入できる', () => {
+    expect(getTimeOfDay(0)).toEqual({ phase: 'morning', stepIndex: 0 });
+    expect(getTimeOfDay(TIME_PHASE_DURATION_MS)).toEqual({ phase: 'noon', stepIndex: 1 });
+    expect(getTimeOfDay(TIME_PHASE_DURATION_MS * 2)).toEqual({
+      phase: 'evening',
+      stepIndex: 2,
+    });
+    expect(getTimeOfDay(TIME_PHASE_DURATION_MS * 3)).toEqual({
+      phase: 'night',
+      stepIndex: 3,
+    });
+    expect(getTimeOfDay(TIME_PHASE_DURATION_MS * 4)).toEqual({
+      phase: 'morning',
+      stepIndex: 4,
+    });
+
+    expect(getTimeOfDay(10_000, 5_000)).toEqual({ phase: 'evening', stepIndex: 2 });
+  });
+
+  it('天気は乱数に応じて晴れ70%・雨20%・雪10%で抽選される', () => {
+    expect(rollWeather(() => 0)).toBe('sunny');
+    expect(rollWeather(() => 0.69)).toBe('sunny');
+    expect(rollWeather(() => 0.7)).toBe('rain');
+    expect(rollWeather(() => 0.89)).toBe('rain');
+    expect(rollWeather(() => 0.9)).toBe('snow');
+    expect(rollWeather(() => 0.99)).toBe('snow');
   });
 });

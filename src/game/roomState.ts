@@ -2,6 +2,107 @@ import type { GameState } from './engine';
 
 export type CharacterPose = 'floor' | 'chair' | 'desk' | 'tea';
 
+export type TimeOfDay = 'morning' | 'noon' | 'evening' | 'night';
+
+export type WeatherType = 'sunny' | 'rain' | 'snow';
+
+/** 時間帯の切り替え間隔（2分 = 120,000ms、1周8分） */
+export const TIME_PHASE_DURATION_MS = 2 * 60 * 1000;
+
+export const TIME_OF_DAY_ORDER: readonly TimeOfDay[] = [
+  'morning',
+  'noon',
+  'evening',
+  'night',
+] as const;
+
+export interface SkyAppearance {
+  label: string;
+  emoji: string;
+  skyColor: string;
+  celestialType: 'sun' | 'moon';
+  celestialColor: string;
+  celestialY: number;
+  showStars: boolean;
+  roomOverlay: string;
+}
+
+export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
+  morning: {
+    label: '朝',
+    emoji: '🌅',
+    skyColor: '#7dd3fc',
+    celestialType: 'sun',
+    celestialColor: '#fde047',
+    celestialY: 25,
+    showStars: false,
+    roomOverlay: 'rgba(254, 243, 199, 0.06)',
+  },
+  noon: {
+    label: '昼',
+    emoji: '☀️',
+    skyColor: '#38bdf8',
+    celestialType: 'sun',
+    celestialColor: '#facc15',
+    celestialY: 14,
+    showStars: false,
+    roomOverlay: 'rgba(255, 255, 255, 0)',
+  },
+  evening: {
+    label: '夕方',
+    emoji: '🌇',
+    skyColor: '#fb923c',
+    celestialType: 'sun',
+    celestialColor: '#ef4444',
+    celestialY: 27,
+    showStars: false,
+    roomOverlay: 'rgba(234, 88, 12, 0.14)',
+  },
+  night: {
+    label: '夜',
+    emoji: '🌙',
+    skyColor: '#0f172a',
+    celestialType: 'moon',
+    celestialColor: '#fef08a',
+    celestialY: 15,
+    showStars: true,
+    roomOverlay: 'rgba(15, 23, 42, 0.28)',
+  },
+};
+
+export const WEATHER_LABELS: Record<WeatherType, { label: string; emoji: string }> = {
+  sunny: { label: '晴れ', emoji: '✨' },
+  rain: { label: '雨', emoji: '🌧️' },
+  snow: { label: '雪', emoji: '❄️' },
+};
+
+/** 時刻から現在の時間帯とステップ番号を計算する */
+export function getTimeOfDay(
+  nowMs: number,
+  intervalMs: number = TIME_PHASE_DURATION_MS,
+): { phase: TimeOfDay; stepIndex: number } {
+  const safeInterval = Math.max(1, intervalMs);
+  const stepIndex = Math.floor(nowMs / safeInterval);
+  const index = ((stepIndex % TIME_OF_DAY_ORDER.length) + TIME_OF_DAY_ORDER.length) %
+    TIME_OF_DAY_ORDER.length;
+  return {
+    phase: TIME_OF_DAY_ORDER[index],
+    stepIndex,
+  };
+}
+
+/** 天気を抽選する（晴れ70% / 雨20% / 雪10%） */
+export function rollWeather(randomFn: () => number = Math.random): WeatherType {
+  const r = Math.min(0.999999, Math.max(0, randomFn()));
+  if (r < 0.7) {
+    return 'sunny';
+  }
+  if (r < 0.9) {
+    return 'rain';
+  }
+  return 'snow';
+}
+
 /** 所有設備から主人公ハクの姿勢を決定する */
 export function getCharacterPose(state: GameState): CharacterPose {
   if (

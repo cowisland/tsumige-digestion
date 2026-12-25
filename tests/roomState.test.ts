@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AUTO_PLAYER_SPRITE,
+  DUAL_MONITOR_DESK_SPRITE,
+  GAMING_CHAIR_SPRITE,
+  HAKU_CLONE_SPRITE,
+  HAKU_FLOOR_SPRITE,
+  HAKU_SIT_SPRITE,
+  HAKU_TEA_SPRITE,
+  HOLOGRAM_AI_SPRITE,
+  TIME_CLOCK_SPRITE,
+  WIKI_POSTER_SPRITE,
+} from '../src/components/sprites';
+import { createInitialState } from '../src/game/engine';
+import {
+  getCharacterPose,
+  getParallelCloneCount,
+  getShelfTierCount,
+} from '../src/game/roomState';
+
+describe('部屋シーン状態ヘルパー', () => {
+  it('所有設備に応じてハクの姿勢が切り替わる', () => {
+    const base = createInitialState();
+    expect(getCharacterPose(base)).toBe('floor');
+
+    const withChair = {
+      ...base,
+      buildings: { ...base.buildings, chair: 1 },
+    };
+    expect(getCharacterPose(withChair)).toBe('chair');
+
+    const withMonitor = {
+      ...withChair,
+      buildings: { ...withChair.buildings, monitor: 1 },
+    };
+    expect(getCharacterPose(withMonitor)).toBe('desk');
+
+    const withAuto = {
+      ...withMonitor,
+      buildings: { ...withMonitor.buildings, auto_player: 1 },
+    };
+    expect(getCharacterPose(withAuto)).toBe('tea');
+  });
+
+  it('専用棚の段数と並行世界の分身数が所持数に応じて増え、上限で止まる', () => {
+    expect(getShelfTierCount(0)).toBe(0);
+    expect(getShelfTierCount(1)).toBe(1);
+    expect(getShelfTierCount(5)).toBe(2);
+    expect(getShelfTierCount(15)).toBe(3);
+    expect(getShelfTierCount(30)).toBe(4);
+    expect(getShelfTierCount(100)).toBe(4);
+
+    expect(getParallelCloneCount(0)).toBe(0);
+    expect(getParallelCloneCount(1)).toBe(1);
+    expect(getParallelCloneCount(5)).toBe(2);
+    expect(getParallelCloneCount(15)).toBe(3);
+    expect(getParallelCloneCount(50)).toBe(3);
+  });
+
+  it('全スプライト定義の行・列サイズが width / height と一致する', () => {
+    const allSprites = [
+      HAKU_FLOOR_SPRITE,
+      HAKU_SIT_SPRITE,
+      HAKU_TEA_SPRITE,
+      HAKU_CLONE_SPRITE,
+      WIKI_POSTER_SPRITE,
+      GAMING_CHAIR_SPRITE,
+      DUAL_MONITOR_DESK_SPRITE,
+      AUTO_PLAYER_SPRITE,
+      HOLOGRAM_AI_SPRITE,
+      TIME_CLOCK_SPRITE,
+    ];
+
+    for (const sprite of allSprites) {
+      expect(sprite.rows).toHaveLength(sprite.height);
+      for (const row of sprite.rows) {
+        expect(row).toHaveLength(sprite.width);
+      }
+    }
+  });
+});

@@ -11,6 +11,8 @@
   --accent-strong: #0284c7;
   --accent-hover: #0ea5e9;
   --accent-glow: rgba(56, 189, 248, 0.25);
+  --room-wall: #243247;
+  --room-wall-trim: #334155;
   --success: #4ade80;
   --disabled-bg: #1e293b;
   --disabled-text: #64748b;
@@ -26,6 +28,8 @@
   --accent-strong: #059669;
   --accent-hover: #10b981;
   --accent-glow: rgba(52, 211, 153, 0.25);
+  --room-wall: #133931;
+  --room-wall-trim: #1d4e44;
 }
 
 [data-theme='2'] {
@@ -38,6 +42,8 @@
   --accent-strong: #d97706;
   --accent-hover: #f59e0b;
   --accent-glow: rgba(251, 191, 36, 0.25);
+  --room-wall: #332510;
+  --room-wall-trim: #4c3818;
 }
 
 [data-theme='3'] {
@@ -50,6 +56,8 @@
   --accent-strong: #9333ea;
   --accent-hover: #a855f7;
   --accent-glow: rgba(192, 132, 252, 0.25);
+  --room-wall: #2c1e4a;
+  --room-wall-trim: #3f2b68;
 }
 
 *,

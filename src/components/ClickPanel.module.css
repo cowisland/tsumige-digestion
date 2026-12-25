@@ -2,29 +2,12 @@
   background-color: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 24px 20px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 16px;
-}
-
-.visual {
-  font-size: 4rem;
-  line-height: 1;
-  user-select: none;
-  transition: transform 0.12s ease;
-}
-
-.visualJiggle {
-  transform: rotate(-8deg) scale(1.08);
-}
-
-.lead {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.95rem;
+  gap: 14px;
 }
 
 .buffs {
@@ -55,24 +38,21 @@
   color: #fde68a;
 }
 
-.buttonWrap {
+.roomWrap {
   position: relative;
   width: 100%;
-  max-width: 280px;
-  display: flex;
-  justify-content: center;
 }
 
 .floatingText {
   position: absolute;
-  top: -8px;
+  top: 24%;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   font-weight: 800;
   color: var(--accent);
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
   animation: floatUp 0.7s ease-out forwards;
   z-index: 10;
 }
@@ -84,41 +64,36 @@
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -44px) scale(1.15);
+    transform: translate(-50%, -40px) scale(1.15);
   }
 }
 
-.playButton {
+.roomButton {
   width: 100%;
-  padding: 16px 20px;
+  padding: 0;
   border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #ffffff;
-  font-size: 1.125rem;
-  font-weight: 700;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  box-shadow: 0 4px 14px var(--accent-glow);
-  transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+  gap: 8px;
+  transition: transform 0.08s ease;
 }
 
-.playButton:hover {
-  filter: brightness(1.08);
+.roomButton:active {
+  transform: scale(0.985);
 }
 
-.playButton:active {
-  transform: translateY(3px) scale(0.96);
-  box-shadow: 0 1px 6px var(--accent-glow);
-}
-
-.clickGain {
-  font-size: 0.8rem;
-  font-weight: 500;
-  opacity: 0.9;
+.clickHint {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px var(--accent-glow);
 }
 
 .stackBox {
@@ -126,17 +101,17 @@
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .stackHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: var(--text-secondary);
 }
 
@@ -145,40 +120,9 @@
   color: var(--accent);
 }
 
-.stackStage {
-  min-height: 54px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  border-bottom: 2px solid var(--border);
-  padding-bottom: 4px;
-}
-
-.stackEmpty {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  padding: 12px 0;
-}
-
-.stackTower {
-  width: 100%;
-  max-width: 180px;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 2px;
-}
-
-.stackLayer {
-  height: 5px;
-  border-radius: 3px;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-  transition: width 0.2s ease;
-}
-
 .stackNext {
   margin: 0;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -186,8 +130,8 @@
 
 .stats {
   width: 100%;
-  margin: 4px 0 0;
-  padding-top: 16px;
+  margin: 0;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   display: grid;
   grid-template-columns: repeat(2, 1fr);

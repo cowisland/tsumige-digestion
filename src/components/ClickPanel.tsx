@@ -6,6 +6,7 @@ import {
 } from '../game/engine';
 import { useGame } from '../game/GameContext';
 import { formatNumber } from '../game/format';
+import { RoomScene } from './RoomScene';
 import styles from './ClickPanel.module.css';
 
 interface FloatingGain {
@@ -13,17 +14,6 @@ interface FloatingGain {
   amount: number;
   offsetX: number;
 }
-
-const STACK_COLORS = [
-  '#38bdf8',
-  '#f472b6',
-  '#fbbf24',
-  '#4ade80',
-  '#a78bfa',
-  '#fb7185',
-  '#2dd4bf',
-  '#f97316',
-];
 
 function formatRemaining(seconds: number): string {
   const ceil = Math.ceil(seconds);
@@ -40,7 +30,7 @@ export function ClickPanel() {
   const clickPower = getClickPower(state);
   const floatSeqRef = useRef(0);
   const [floatingGains, setFloatingGains] = useState<FloatingGain[]>([]);
-  const [isJiggling, setIsJiggling] = useState(false);
+  const [isJumping, setIsJumping] = useState(false);
 
   const stackCount = getStackHeight(state.runTotalPoints);
   const pointsToNextStack = getPointsForNextStackLevel(state.runTotalPoints);
@@ -50,24 +40,21 @@ export function ClickPanel() {
 
     floatSeqRef.current += 1;
     const id = floatSeqRef.current;
-    const offsetX = ((id % 5) - 2) * 14;
+    const offsetX = ((id % 5) - 2) * 16;
     setFloatingGains((prev) => [...prev, { id, amount: clickPower, offsetX }]);
-    setIsJiggling(true);
+    setIsJumping(true);
 
     window.setTimeout(() => {
       setFloatingGains((prev) => prev.filter((item) => item.id !== id));
     }, 700);
 
     window.setTimeout(() => {
-      setIsJiggling(false);
-    }, 150);
+      setIsJumping(false);
+    }, 220);
   };
 
   return (
     <section className={styles.panel} aria-label="プレイパネル">
-      <div className={`${styles.visual} ${isJiggling ? styles.visualJiggle : ''}`}>🎮</div>
-      <p className={styles.lead}>今日も積みゲーを1本消化しよう</p>
-
       {(state.feverRemainingSeconds > 0 || state.clickBoostRemainingSeconds > 0) && (
         <div className={styles.buffs} aria-label="発動中の効果">
           {state.feverRemainingSeconds > 0 && (
@@ -83,7 +70,7 @@ export function ClickPanel() {
         </div>
       )}
 
-      <div className={styles.buttonWrap}>
+      <div className={styles.roomWrap}>
         {floatingGains.map((item) => (
           <span
             key={item.id}
@@ -94,9 +81,16 @@ export function ClickPanel() {
             +{formatNumber(item.amount)}
           </span>
         ))}
-        <button type="button" className={styles.playButton} onClick={handleClick}>
-          ゲームをプレイ
-          <span className={styles.clickGain}>+{formatNumber(clickPower)} 消化ポイント</span>
+        <button
+          type="button"
+          className={styles.roomButton}
+          onClick={handleClick}
+          aria-label={`ゲームをプレイ（+${formatNumber(clickPower)} 消化ポイント）`}
+        >
+          <RoomScene isJumping={isJumping} />
+          <span className={styles.clickHint}>
+            クリックでプレイ（+{formatNumber(clickPower)} pt）
+          </span>
         </button>
       </div>
 
@@ -104,24 +98,6 @@ export function ClickPanel() {
         <div className={styles.stackHeader}>
           <span>積みゲーの山</span>
           <span className={styles.stackLevel}>高さ {stackCount} 段</span>
-        </div>
-        <div className={styles.stackStage}>
-          {stackCount === 0 ? (
-            <span className={styles.stackEmpty}>まだ積みはありません</span>
-          ) : (
-            <div className={styles.stackTower}>
-              {Array.from({ length: stackCount }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className={styles.stackLayer}
-                  style={{
-                    backgroundColor: STACK_COLORS[idx % STACK_COLORS.length],
-                    width: `${94 - idx * 2}%`,
-                  }}
-                />
-              ))}
-            </div>
-          )}
         </div>
         <p className={styles.stackNext}>
           {pointsToNextStack === null

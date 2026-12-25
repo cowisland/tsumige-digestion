@@ -42,6 +42,16 @@
   color: var(--success);
 }
 
+.saleToast {
+  border-color: #f59e0b;
+}
+
+.saleLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
 .name {
   font-size: 0.95rem;
   font-weight: 700;

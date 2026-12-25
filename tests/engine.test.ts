@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, BUILDINGS, UPGRADES } from '../src/game/data';
 import {
+  applySaleBonus,
   buyBuilding,
   buyUpgrade,
+  calculateInstantSaleGain,
   calculatePrestigeGain,
   canBuyBuilding,
   canBuyUpgrade,
@@ -10,6 +12,7 @@ import {
   checkAchievements,
   clickGame,
   createInitialState,
+  createSaleBadge,
   getBuildingCost,
   getBuildingProduction,
   getBulkBuildingCost,
@@ -21,8 +24,11 @@ import {
   getTotalProductionPerSecond,
   getTrophyMultiplier,
   isBuildingUnlocked,
+  isSaleBadgeExpired,
   isUpgradeUnlocked,
   performPrestige,
+  pickSaleEffect,
+  scheduleNextSale,
   tickGame,
 } from '../src/game/engine';
 
@@ -252,5 +258,73 @@ describe('実績システム (checkAchievements)', () => {
     const second = checkAchievements(first.nextState);
     expect(second.newlyUnlocked).toEqual([]);
     expect(second.nextState).toBe(first.nextState);
+  });
+});
+
+describe('限定セールイベント', () => {
+  it('出現タイミングとバッジ有効期限を時刻・乱数注入で決定できる', () => {
+    const now = 1_000_000;
+    // ratio=0.5 -> 5分 * (0.5 + 0.5) = 300,000ms
+    expect(scheduleNextSale(now, () => 0.5)).toBe(now + 300_000);
+
+    const badge = createSaleBadge(now, () => 0.5);
+    expect(badge.xPercent).toBeCloseTo(50);
+    expect(badge.yPercent).toBeCloseTo(50);
+    expect(isSaleBadgeExpired(badge, now + 14_999)).toBe(false);
+    expect(isSaleBadgeExpired(badge, now + 15_000)).toBe(true);
+  });
+
+  it('乱数に応じて3種のセール効果が選ばれる', () => {
+    expect(pickSaleEffect(() => 0.0)).toBe('instant');
+    expect(pickSaleEffect(() => 0.4)).toBe('fever');
+    expect(pickSaleEffect(() => 0.9)).toBe('stack_boost');
+  });
+
+  it('即時獲得は30分分（上限: 所持15%＋10分分）を加算する', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      points: 1000,
+      buildings: { ...base.buildings, shelf: 10 }, // 1 * 10 * 2 = 20 pt/秒
+    };
+    // 30分 = 20 * 1800 = 36000
+    // 上限 = 1000 * 0.15 + 20 * 600 = 150 + 12000 = 12150
+    expect(calculateInstantSaleGain(state)).toBe(12_150);
+
+    const result = applySaleBonus(state, 'instant');
+    expect(result.instantGained).toBe(12_150);
+    expect(result.nextState.points).toBe(13_150);
+    expect(result.nextState.saleClicks).toBe(1);
+  });
+
+  it('フィーバーは30秒間消化速度×7、終了すると元に戻る', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
+    };
+
+    const { nextState: feverState } = applySaleBonus(state, 'fever');
+    expect(feverState.feverRemainingSeconds).toBe(30);
+    expect(getTotalProductionPerSecond(feverState)).toBe(7);
+
+    const mid = tickGame(feverState, 10);
+    expect(mid.feverRemainingSeconds).toBe(20);
+    expect(getTotalProductionPerSecond(mid)).toBe(7);
+
+    const ended = tickGame(mid, 25);
+    expect(ended.feverRemainingSeconds).toBe(0);
+    expect(getTotalProductionPerSecond(ended)).toBe(1);
+  });
+
+  it('積み増しは10分間クリック×10、終了すると元に戻る', () => {
+    const state = createInitialState();
+    const { nextState: boosted } = applySaleBonus(state, 'stack_boost');
+    expect(boosted.clickBoostRemainingSeconds).toBe(600);
+    expect(getClickPower(boosted)).toBe(10);
+
+    const ended = tickGame(boosted, 600);
+    expect(ended.clickBoostRemainingSeconds).toBe(0);
+    expect(getClickPower(ended)).toBe(1);
   });
 });

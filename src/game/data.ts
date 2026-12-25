@@ -29,6 +29,20 @@ export const PRESTIGE_THRESHOLD = 1_000_000;
 /** トロフィー1個あたりの消化速度ボーナス（+2%） */
 export const TROPHY_BONUS_PER_UNIT = 0.02;
 
+/** 限定セールバッジの出現平均間隔（5分） */
+export const SALE_AVG_INTERVAL_MS = 5 * 60 * 1000;
+
+/** 限定セールバッジの表示時間（15秒） */
+export const SALE_DURATION_MS = 15 * 1000;
+
+/** フィーバー効果時間（30秒）と倍率（×7） */
+export const FEVER_DURATION_SECONDS = 30;
+export const FEVER_MULTIPLIER = 7;
+
+/** 積み増し効果時間（10分）とクリック倍率（×10） */
+export const STACK_BOOST_DURATION_SECONDS = 10 * 60;
+export const STACK_BOOST_MULTIPLIER = 10;
+
 /** 設備定義一覧（8種） */
 export const BUILDINGS: readonly BuildingDefinition[] = [
   {

@@ -9,16 +9,24 @@ import {
 } from 'react';
 import { ACHIEVEMENTS, type AchievementId, type BuildingId, type UpgradeId } from './data';
 import {
+  applySaleBonus,
   buyBuilding,
   buyUpgrade,
   checkAchievements,
   clickGame,
   createInitialState,
+  createSaleBadge,
+  isSaleBadgeExpired,
   performPrestige,
+  pickSaleEffect,
+  scheduleNextSale,
   tickGame,
+  type ActiveSaleBadge,
   type BuyAmount,
   type GameState,
+  type SaleEffectType,
 } from './engine';
+import { formatNumber } from './format';
 import {
   clearStorage,
   exportSaveString,
@@ -32,6 +40,7 @@ type GameAction =
   | { type: 'BUY_BUILDING'; buildingId: BuildingId; amount: BuyAmount }
   | { type: 'BUY_UPGRADE'; upgradeId: UpgradeId }
   | { type: 'PRESTIGE' }
+  | { type: 'APPLY_SALE'; effect: SaleEffectType }
   | { type: 'TICK'; elapsedSeconds: number }
   | { type: 'REPLACE_STATE'; nextState: GameState };
 
@@ -45,6 +54,8 @@ function applyAction(state: GameState, action: GameAction): GameState {
       return buyUpgrade(state, action.upgradeId);
     case 'PRESTIGE':
       return performPrestige(state);
+    case 'APPLY_SALE':
+      return applySaleBonus(state, action.effect).nextState;
     case 'TICK':
       return tickGame(state, action.elapsedSeconds);
     case 'REPLACE_STATE':
@@ -67,23 +78,26 @@ export interface OfflineReward {
   seconds: number;
 }
 
-export interface AchievementToastItem {
-  key: number;
-  id: AchievementId;
-}
+export type ToastInput =
+  | { kind: 'achievement'; id: AchievementId }
+  | { kind: 'sale'; title: string; message: string };
+
+export type ToastItem = ToastInput & { key: number };
 
 export type ImportResult = { ok: true } | { ok: false; error: string };
 
 interface GameContextValue {
   state: GameState;
   offlineReward: OfflineReward | null;
-  toasts: AchievementToastItem[];
+  toasts: ToastItem[];
+  activeSaleBadge: ActiveSaleBadge | null;
   dismissOfflineReward: () => void;
   dismissToast: (key: number) => void;
   playClick: () => void;
   purchaseBuilding: (buildingId: BuildingId, amount?: BuyAmount) => void;
   purchaseUpgrade: (upgradeId: UpgradeId) => void;
   executePrestige: () => void;
+  claimSaleBadge: () => void;
   exportData: () => string;
   importData: (encoded: string) => ImportResult;
   hardReset: () => void;
@@ -128,20 +142,37 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [offlineReward, setOfflineReward] = useState<OfflineReward | null>(
     bootstrapRef.current.offlineReward,
   );
+  const [activeSaleBadge, setActiveSaleBadge] = useState<ActiveSaleBadge | null>(null);
+  const nextSaleAtRef = useRef<number>(scheduleNextSale(Date.now()));
 
   const toastSeqRef = useRef(0);
-  const [toasts, setToasts] = useState<AchievementToastItem[]>(() =>
+  const [toasts, setToasts] = useState<ToastItem[]>(() =>
     bootstrapRef.current!.initialUnlocked.map((id) => {
       toastSeqRef.current += 1;
-      return { key: toastSeqRef.current, id };
+      return { key: toastSeqRef.current, kind: 'achievement', id };
     }),
   );
 
   const prevAchievementsRef = useRef(state.achievements);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const activeSaleRef = useRef(activeSaleBadge);
+  activeSaleRef.current = activeSaleBadge;
 
-  // 新たに解放された実績を検知してトースト表示（4秒後に自動消去）
+  const pushToasts = (newItems: ToastInput[]) => {
+    const added = newItems.map((item) => {
+      toastSeqRef.current += 1;
+      return { ...item, key: toastSeqRef.current } as ToastItem;
+    });
+    setToasts((current) => [...current, ...added]);
+
+    const addedKeys = new Set(added.map((item) => item.key));
+    window.setTimeout(() => {
+      setToasts((current) => current.filter((item) => !addedKeys.has(item.key)));
+    }, 4000);
+  };
+
+  // 新たに解放された実績を検知してトースト表示
   useEffect(() => {
     const prev = prevAchievementsRef.current;
     const newlyUnlocked: AchievementId[] = [];
@@ -153,28 +184,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
     prevAchievementsRef.current = state.achievements;
 
-    if (newlyUnlocked.length === 0) {
-      return;
+    if (newlyUnlocked.length > 0) {
+      pushToasts(newlyUnlocked.map((id) => ({ kind: 'achievement', id })));
     }
-
-    const added: AchievementToastItem[] = newlyUnlocked.map((id) => {
-      toastSeqRef.current += 1;
-      return { key: toastSeqRef.current, id };
-    });
-
-    setToasts((current) => [...current, ...added]);
-
-    const addedKeys = new Set(added.map((item) => item.key));
-    const timerId = window.setTimeout(() => {
-      setToasts((current) => current.filter((item) => !addedKeys.has(item.key)));
-    }, 4000);
-
-    return () => {
-      window.clearTimeout(timerId);
-    };
   }, [state.achievements]);
 
-  // 初回起動時のオフライン復帰トーストの自動消去
+  // 初回マウント時のオフライン復帰トースト自動消去
   useEffect(() => {
     if (toasts.length === 0) {
       return;
@@ -190,7 +205,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ゲームループ（100msごと、経過時間ベース）
+  // ゲームループ（100msごと、経過時間ベース＋セールバッジ出現・期限チェック）
   useEffect(() => {
     let lastTime = Date.now();
     const timerId = window.setInterval(() => {
@@ -198,6 +213,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
       const elapsedSeconds = (now - lastTime) / 1000;
       lastTime = now;
       dispatch({ type: 'TICK', elapsedSeconds });
+
+      const currentBadge = activeSaleRef.current;
+      if (currentBadge) {
+        if (isSaleBadgeExpired(currentBadge, now)) {
+          activeSaleRef.current = null;
+          setActiveSaleBadge(null);
+          nextSaleAtRef.current = scheduleNextSale(now);
+        }
+      } else if (now >= nextSaleAtRef.current) {
+        const badge = createSaleBadge(now);
+        activeSaleRef.current = badge;
+        setActiveSaleBadge(badge);
+      }
     }, 100);
 
     return () => {
@@ -265,6 +293,49 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveToStorage(nextState);
   };
 
+  const claimSaleBadge = () => {
+    if (!activeSaleRef.current) {
+      return;
+    }
+    const effect = pickSaleEffect();
+    const result = applySaleBonus(stateRef.current, effect);
+    const nextState = checkAchievements(result.nextState).nextState;
+
+    stateRef.current = nextState;
+    dispatch({ type: 'APPLY_SALE', effect });
+    saveToStorage(nextState);
+
+    activeSaleRef.current = null;
+    setActiveSaleBadge(null);
+    nextSaleAtRef.current = scheduleNextSale(Date.now());
+
+    if (effect === 'instant') {
+      pushToasts([
+        {
+          kind: 'sale',
+          title: '限定セール発動！',
+          message: `即時獲得 +${formatNumber(result.instantGained)} pt`,
+        },
+      ]);
+    } else if (effect === 'fever') {
+      pushToasts([
+        {
+          kind: 'sale',
+          title: '限定セール発動！',
+          message: 'フィーバー：30秒間 消化速度 ×7！',
+        },
+      ]);
+    } else {
+      pushToasts([
+        {
+          kind: 'sale',
+          title: '限定セール発動！',
+          message: '積み増し：10分間 クリック獲得 ×10！',
+        },
+      ]);
+    }
+  };
+
   const exportData = () => exportSaveString(stateRef.current);
 
   const importData = (encoded: string): ImportResult => {
@@ -292,6 +363,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'REPLACE_STATE', nextState: fresh });
     setOfflineReward(null);
     setToasts([]);
+    activeSaleRef.current = null;
+    setActiveSaleBadge(null);
+    nextSaleAtRef.current = scheduleNextSale(Date.now());
   };
 
   const dismissToast = (key: number) => {
@@ -302,12 +376,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     state,
     offlineReward,
     toasts,
+    activeSaleBadge,
     dismissOfflineReward: () => setOfflineReward(null),
     dismissToast,
     playClick: () => dispatch({ type: 'CLICK' }),
     purchaseBuilding,
     purchaseUpgrade,
     executePrestige,
+    claimSaleBadge,
     exportData,
     importData,
     hardReset,

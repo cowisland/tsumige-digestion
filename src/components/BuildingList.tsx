@@ -69,9 +69,15 @@ export function BuildingList() {
           const totalSpeed = getBuildingProduction(state, building.id);
           const affordable = canBuyBuilding(state, building.id, buyAmount);
           const nextMilestone = getNextMilestone(owned);
+          const progressRatio = nextMilestone
+            ? Math.min(100, Math.round((owned / nextMilestone.target) * 100))
+            : 100;
 
           return (
-            <li key={building.id} className={styles.item}>
+            <li
+              key={building.id}
+              className={`${styles.item} ${affordable ? styles.affordableItem : ''}`}
+            >
               <div className={styles.info}>
                 <div className={styles.titleRow}>
                   <span className={styles.emoji} aria-hidden="true">
@@ -85,11 +91,19 @@ export function BuildingList() {
                   <span>1台あたり {formatProduction(unitSpeed)} pt/秒</span>
                   <span>合計 {formatProduction(totalSpeed)} pt/秒</span>
                 </div>
-                <p className={styles.milestone}>
-                  {nextMilestone
-                    ? `次の強化まで あと${nextMilestone.remaining}台`
-                    : 'マイルストーン全達成'}
-                </p>
+                <div className={styles.milestoneBox}>
+                  <p className={styles.milestone}>
+                    {nextMilestone
+                      ? `次の強化まで あと${nextMilestone.remaining}台 (${owned}/${nextMilestone.target})`
+                      : 'マイルストーン全達成'}
+                  </p>
+                  <div className={styles.progressTrack} aria-hidden="true">
+                    <div
+                      className={styles.progressFill}
+                      style={{ width: `${progressRatio}%` }}
+                    />
+                  </div>
+                </div>
               </div>
               <button
                 type="button"

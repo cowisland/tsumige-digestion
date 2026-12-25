@@ -3,8 +3,14 @@ import {
   BUILDING_MAP,
   BUILDINGS,
   COST_GROWTH_RATE,
+  FEVER_DURATION_SECONDS,
+  FEVER_MULTIPLIER,
   MILESTONE_THRESHOLDS,
   PRESTIGE_THRESHOLD,
+  SALE_AVG_INTERVAL_MS,
+  SALE_DURATION_MS,
+  STACK_BOOST_DURATION_SECONDS,
+  STACK_BOOST_MULTIPLIER,
   TROPHY_BONUS_PER_UNIT,
   UPGRADE_MAP,
   UPGRADES,
@@ -14,6 +20,14 @@ import {
 } from './data';
 
 export type BuyAmount = 1 | 10;
+
+export type SaleEffectType = 'instant' | 'fever' | 'stack_boost';
+
+export interface ActiveSaleBadge {
+  xPercent: number;
+  yPercent: number;
+  expiresAt: number;
+}
 
 export interface GameState {
   points: number;
@@ -26,6 +40,10 @@ export interface GameState {
   prestigeCount: number;
   saleClicks: number;
   offlineReturns: number;
+  /** フィーバー残り秒数 */
+  feverRemainingSeconds: number;
+  /** 積み増し（クリック×10）残り秒数 */
+  clickBoostRemainingSeconds: number;
   buildings: Record<BuildingId, number>;
   upgrades: Record<UpgradeId, boolean>;
   achievements: Record<AchievementId, boolean>;
@@ -75,6 +93,8 @@ export function createInitialState(): GameState {
     prestigeCount: 0,
     saleClicks: 0,
     offlineReturns: 0,
+    feverRemainingSeconds: 0,
+    clickBoostRemainingSeconds: 0,
     buildings: createEmptyBuildings(),
     upgrades: createEmptyUpgrades(),
     achievements: createEmptyAchievements(),
@@ -183,6 +203,16 @@ export function getTrophyMultiplier(trophies: number): number {
   return 1 + TROPHY_BONUS_PER_UNIT * safeTrophies;
 }
 
+/** フィーバー（限定セール効果）による消化速度倍率を返す */
+export function getFeverMultiplier(state: GameState): number {
+  return state.feverRemainingSeconds > 0 ? FEVER_MULTIPLIER : 1;
+}
+
+/** 積み増し（限定セール効果）によるクリック倍率を返す */
+export function getClickBoostMultiplier(state: GameState): number {
+  return state.clickBoostRemainingSeconds > 0 ? STACK_BOOST_MULTIPLIER : 1;
+}
+
 /** 設備1台あたりの現在の消化速度（pt/秒）を計算する */
 export function getBuildingUnitProduction(
   state: GameState,
@@ -194,7 +224,8 @@ export function getBuildingUnitProduction(
   const upgradeMult = getBuildingUpgradeMultiplier(state, buildingId);
   const globalMult = getGlobalMultiplier(state);
   const trophyMult = getTrophyMultiplier(state.trophies);
-  return def.baseProduction * milestoneMult * upgradeMult * globalMult * trophyMult;
+  const feverMult = getFeverMultiplier(state);
+  return def.baseProduction * milestoneMult * upgradeMult * globalMult * trophyMult * feverMult;
 }
 
 /** 指定した設備の合計消化速度（pt/秒）を計算する */
@@ -230,7 +261,12 @@ export function getClickPower(state: GameState): number {
     }
   }
 
-  return (1 + add) * multiplier * getTrophyMultiplier(state.trophies);
+  return (
+    (1 + add) *
+    multiplier *
+    getTrophyMultiplier(state.trophies) *
+    getClickBoostMultiplier(state)
+  );
 }
 
 /** 設備が指定数購入可能かどうかを判定する */
@@ -319,14 +355,17 @@ export function buyUpgrade(state: GameState, upgradeId: UpgradeId): GameState {
   };
 }
 
-/** 経過時間（秒）に応じた自動消化を加算する */
+/** 経過時間（秒）に応じた自動消化と一時バフ残り時間を更新する */
 export function tickGame(state: GameState, elapsedSeconds: number): GameState {
   if (elapsedSeconds <= 0 || !Number.isFinite(elapsedSeconds)) {
     return state;
   }
 
   const speed = getTotalProductionPerSecond(state);
-  if (speed <= 0) {
+  const hasActiveBuff =
+    state.feverRemainingSeconds > 0 || state.clickBoostRemainingSeconds > 0;
+
+  if (speed <= 0 && !hasActiveBuff) {
     return state;
   }
 
@@ -336,6 +375,11 @@ export function tickGame(state: GameState, elapsedSeconds: number): GameState {
     points: state.points + gained,
     totalPoints: state.totalPoints + gained,
     runTotalPoints: state.runTotalPoints + gained,
+    feverRemainingSeconds: Math.max(0, state.feverRemainingSeconds - elapsedSeconds),
+    clickBoostRemainingSeconds: Math.max(
+      0,
+      state.clickBoostRemainingSeconds - elapsedSeconds,
+    ),
   };
 }
 
@@ -371,6 +415,8 @@ export function performPrestige(state: GameState): GameState {
     ...state,
     points: 0,
     runTotalPoints: 0,
+    feverRemainingSeconds: 0,
+    clickBoostRemainingSeconds: 0,
     trophies: state.trophies + gain,
     prestigeCount: state.prestigeCount + 1,
     buildings: createEmptyBuildings(),
@@ -445,4 +491,92 @@ export function checkAchievements(state: GameState): {
     },
     newlyUnlocked,
   };
+}
+
+/** 次回セールバッジの出現時刻（ms）を算出する（平均5分、2.5〜7.5分） */
+export function scheduleNextSale(
+  nowMs: number,
+  randomFn: () => number = Math.random,
+): number {
+  const ratio = Math.min(1, Math.max(0, randomFn()));
+  return nowMs + Math.round(SALE_AVG_INTERVAL_MS * (0.5 + ratio));
+}
+
+/** 限定セールバッジの出現位置と有効期限を生成する */
+export function createSaleBadge(
+  nowMs: number,
+  randomFn: () => number = Math.random,
+): ActiveSaleBadge {
+  const rx = Math.min(1, Math.max(0, randomFn()));
+  const ry = Math.min(1, Math.max(0, randomFn()));
+  return {
+    xPercent: 12 + rx * 76,
+    yPercent: 18 + ry * 64,
+    expiresAt: nowMs + SALE_DURATION_MS,
+  };
+}
+
+/** 限定セールバッジが期限切れかどうかを判定する */
+export function isSaleBadgeExpired(badge: ActiveSaleBadge, nowMs: number): boolean {
+  return nowMs >= badge.expiresAt;
+}
+
+/** ランダムに限定セール効果を選ぶ */
+export function pickSaleEffect(randomFn: () => number = Math.random): SaleEffectType {
+  const effects: readonly SaleEffectType[] = ['instant', 'fever', 'stack_boost'];
+  const index = Math.min(effects.length - 1, Math.max(0, Math.floor(randomFn() * effects.length)));
+  return effects[index];
+}
+
+/** 即時獲得セール効果のポイントを計算する（30分分、上限: 所持の15%＋10分分） */
+export function calculateInstantSaleGain(state: GameState): number {
+  const speed = getTotalProductionPerSecond(state);
+  const thirtyMinutes = speed * 30 * 60;
+  const cap = state.points * 0.15 + speed * 10 * 60;
+  return Math.max(0, Math.min(thirtyMinutes, cap));
+}
+
+/** 限定セール効果を状態に適用する */
+export function applySaleBonus(
+  state: GameState,
+  effect: SaleEffectType,
+): { nextState: GameState; effect: SaleEffectType; instantGained: number } {
+  const baseNext: GameState = {
+    ...state,
+    saleClicks: state.saleClicks + 1,
+  };
+
+  switch (effect) {
+    case 'instant': {
+      const instantGained = calculateInstantSaleGain(state);
+      return {
+        nextState: {
+          ...baseNext,
+          points: baseNext.points + instantGained,
+          totalPoints: baseNext.totalPoints + instantGained,
+          runTotalPoints: baseNext.runTotalPoints + instantGained,
+        },
+        effect,
+        instantGained,
+      };
+    }
+    case 'fever':
+      return {
+        nextState: {
+          ...baseNext,
+          feverRemainingSeconds: FEVER_DURATION_SECONDS,
+        },
+        effect,
+        instantGained: 0,
+      };
+    case 'stack_boost':
+      return {
+        nextState: {
+          ...baseNext,
+          clickBoostRemainingSeconds: STACK_BOOST_DURATION_SECONDS,
+        },
+        effect,
+        instantGained: 0,
+      };
+  }
 }

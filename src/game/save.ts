@@ -15,7 +15,7 @@ import {
 } from './engine';
 
 export const SAVE_KEY = 'tsumige-digestion-save';
-export const CURRENT_SAVE_VERSION = 3;
+export const CURRENT_SAVE_VERSION = 4;
 export const OFFLINE_EFFICIENCY = 0.5;
 export const MAX_OFFLINE_SECONDS = 8 * 60 * 60; // 8時間
 
@@ -123,6 +123,8 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     prestigeCount,
     saleClicks,
     offlineReturns,
+    feverRemainingSeconds,
+    clickBoostRemainingSeconds,
     buildings,
     upgrades,
     achievements,
@@ -162,6 +164,15 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     }
   }
 
+  if (version >= 4) {
+    if (
+      !isValidNonNegativeNumber(feverRemainingSeconds) ||
+      !isValidNonNegativeNumber(clickBoostRemainingSeconds)
+    ) {
+      return null;
+    }
+  }
+
   const parsedAchievements = parseAchievements(achievements);
   if (!parsedAchievements) {
     return null;
@@ -176,6 +187,12 @@ function parseGameState(raw: unknown, version: number): GameState | null {
     prestigeCount: isValidNonNegativeInteger(prestigeCount) ? prestigeCount : 0,
     saleClicks: isValidNonNegativeInteger(saleClicks) ? saleClicks : 0,
     offlineReturns: isValidNonNegativeInteger(offlineReturns) ? offlineReturns : 0,
+    feverRemainingSeconds: isValidNonNegativeNumber(feverRemainingSeconds)
+      ? feverRemainingSeconds
+      : 0,
+    clickBoostRemainingSeconds: isValidNonNegativeNumber(clickBoostRemainingSeconds)
+      ? clickBoostRemainingSeconds
+      : 0,
     buildings: parsedBuildings,
     upgrades: parsedUpgrades,
     achievements: parsedAchievements,

@@ -14,6 +14,11 @@
   font-size: 4rem;
   line-height: 1;
   user-select: none;
+  transition: transform 0.12s ease;
+}
+
+.visualJiggle {
+  transform: rotate(-8deg) scale(1.08);
 }
 
 .lead {
@@ -22,9 +27,69 @@
   font-size: 0.95rem;
 }
 
-.playButton {
+.buffs {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.buffFever,
+.buffStack {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.buffFever {
+  background-color: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
+.buffStack {
+  background-color: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+
+.buttonWrap {
+  position: relative;
   width: 100%;
   max-width: 280px;
+  display: flex;
+  justify-content: center;
+}
+
+.floatingText {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  animation: floatUp 0.7s ease-out forwards;
+  z-index: 10;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -44px) scale(1.15);
+  }
+}
+
+.playButton {
+  width: 100%;
   padding: 16px 20px;
   border: none;
   border-radius: 10px;
@@ -37,8 +102,8 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
-  transition: transform 0.08s ease, filter 0.15s ease;
+  box-shadow: 0 4px 14px var(--accent-glow);
+  transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
 }
 
 .playButton:hover {
@@ -46,7 +111,8 @@
 }
 
 .playButton:active {
-  transform: scale(0.97);
+  transform: translateY(3px) scale(0.96);
+  box-shadow: 0 1px 6px var(--accent-glow);
 }
 
 .clickGain {
@@ -55,9 +121,64 @@
   opacity: 0.9;
 }
 
+.stackBox {
+  width: 100%;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stackHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.stackLevel {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.stackStage {
+  min-height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 4px;
+}
+
+.stackEmpty {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  padding: 12px 0;
+}
+
+.stackTower {
+  width: 100%;
+  max-width: 180px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+}
+
+.stackLayer {
+  height: 7px;
+  border-radius: 3px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  transition: width 0.2s ease;
+}
+
 .stats {
   width: 100%;
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--border);
   display: grid;

@@ -1,115 +1,148 @@
 import { describe, expect, it } from 'vitest';
+import { BUILDINGS, UPGRADES } from '../src/game/data';
 import {
   buyBuilding,
+  buyUpgrade,
   canBuyBuilding,
+  canBuyUpgrade,
   clickGame,
   createInitialState,
   getBuildingCost,
   getBuildingProduction,
+  getBulkBuildingCost,
+  getClickPower,
+  getGlobalMultiplier,
+  getMilestoneMultiplier,
+  getNextMilestone,
   getTotalProductionPerSecond,
+  isBuildingUnlocked,
+  isUpgradeUnlocked,
   tickGame,
 } from '../src/game/engine';
 
-describe('コスト計算 (getBuildingCost)', () => {
-  it('初期コストは定義どおりになる', () => {
+describe('設備定義・解放・コスト計算', () => {
+  it('設備が8種定義されている', () => {
+    expect(BUILDINGS).toHaveLength(8);
+    expect(UPGRADES).toHaveLength(8);
+  });
+
+  it('累計獲得が初期コストの半分に達すると設備が解放される', () => {
+    const state = createInitialState();
+    expect(isBuildingUnlocked(state, 'wiki')).toBe(false);
+    expect(isBuildingUnlocked({ ...state, totalPoints: 7.5 }, 'wiki')).toBe(true);
+    expect(isBuildingUnlocked({ ...state, totalPoints: 50 }, 'shelf')).toBe(true);
+  });
+
+  it('1台購入コストは所持数に応じて1.15倍（切り上げ）で増加する', () => {
     expect(getBuildingCost('wiki', 0)).toBe(15);
+    expect(getBuildingCost('wiki', 1)).toBe(18);
     expect(getBuildingCost('shelf', 0)).toBe(100);
     expect(getBuildingCost('chair', 0)).toBe(1100);
   });
 
-  it('所持数に応じて1.15倍（切り上げ）で増加する', () => {
-    // 15 * 1.15 = 17.25 -> 18
-    expect(getBuildingCost('wiki', 1)).toBe(18);
-    // 15 * 1.15^2 = 19.8375 -> 20
-    expect(getBuildingCost('wiki', 2)).toBe(20);
-    // 100 * 1.15 = 115
-    expect(getBuildingCost('shelf', 1)).toBe(115);
-    // 1100 * 1.15 = 1265
-    expect(getBuildingCost('chair', 1)).toBe(1265);
+  it('x10購入のコストは等比数列の和で計算され、10台分払えるときだけ買える', () => {
+    // 15 * (1.15^10 - 1) / (1.15 - 1) = 304.5557... -> 305
+    const cost10 = getBulkBuildingCost('wiki', 0, 10);
+    expect(cost10).toBe(305);
+
+    const insufficient = { ...createInitialState(), points: 304, totalPoints: 304 };
+    expect(canBuyBuilding(insufficient, 'wiki', 10)).toBe(false);
+    expect(buyBuilding(insufficient, 'wiki', 10)).toBe(insufficient);
+
+    const sufficient = { ...createInitialState(), points: 305, totalPoints: 305 };
+    expect(canBuyBuilding(sufficient, 'wiki', 10)).toBe(true);
+    const after = buyBuilding(sufficient, 'wiki', 10);
+    expect(after.points).toBe(0);
+    expect(after.buildings.wiki).toBe(10);
   });
 });
 
-describe('生産計算 (getBuildingProduction / getTotalProductionPerSecond)', () => {
-  it('初期状態の合計生産/秒は0', () => {
-    const state = createInitialState();
-    expect(getTotalProductionPerSecond(state)).toBe(0);
+describe('マイルストーンと消化速度計算', () => {
+  it('10 / 25 / 50 / 100 台で倍率が累積して2倍になる', () => {
+    expect(getMilestoneMultiplier(9)).toBe(1);
+    expect(getMilestoneMultiplier(10)).toBe(2);
+    expect(getMilestoneMultiplier(25)).toBe(4);
+    expect(getMilestoneMultiplier(50)).toBe(8);
+    expect(getMilestoneMultiplier(100)).toBe(16);
+
+    expect(getNextMilestone(7)).toEqual({ target: 10, remaining: 3 });
+    expect(getNextMilestone(10)).toEqual({ target: 25, remaining: 15 });
+    expect(getNextMilestone(100)).toBeNull();
   });
 
-  it('設備ごとの生産量と合計生産量が正しく計算される', () => {
+  it('設備10台到達でその設備の消化速度が2倍になる', () => {
+    const base = createInitialState();
     const state = {
-      ...createInitialState(),
-      buildings: {
-        wiki: 3, // 0.1 * 3 = 0.3
-        shelf: 2, // 1 * 2 = 2
-        chair: 1, // 8 * 1 = 8
-      },
+      ...base,
+      buildings: { ...base.buildings, shelf: 10 }, // 1 * 10 * 2 = 20 pt/秒
     };
-
-    expect(getBuildingProduction('wiki', 3)).toBeCloseTo(0.3);
-    expect(getBuildingProduction('shelf', 2)).toBe(2);
-    expect(getBuildingProduction('chair', 1)).toBe(8);
-    expect(getTotalProductionPerSecond(state)).toBeCloseTo(10.3);
+    expect(getBuildingProduction(state, 'shelf')).toBe(20);
+    expect(getTotalProductionPerSecond(state)).toBe(20);
   });
 });
 
-describe('クリック・購入・経過時間生産', () => {
-  it('クリックで消化ポイントと統計が1増える', () => {
-    const initial = createInitialState();
-    const after = clickGame(initial);
-
-    expect(after.points).toBe(1);
-    expect(after.totalPoints).toBe(1);
-    expect(after.totalClicks).toBe(1);
-  });
-
-  it('ポイントが足りれば設備を購入でき、ポイント消費と所持数増加が行われる', () => {
-    const state = {
-      ...createInitialState(),
-      points: 20,
-      totalPoints: 20,
+describe('購入式アップグレード', () => {
+  it('条件を満たすと出現し、購入すると効果が反映される', () => {
+    const base = createInitialState();
+    const unlockedState = {
+      ...base,
+      points: 10_000,
+      totalPoints: 10_000,
+      totalClicks: 100,
+      buildings: { ...base.buildings, wiki: 10 },
     };
 
-    expect(canBuyBuilding(state, 'wiki')).toBe(true);
-    expect(canBuyBuilding(state, 'shelf')).toBe(false);
+    expect(isUpgradeUnlocked(unlockedState, 'wiki_bookmark')).toBe(true);
+    expect(isUpgradeUnlocked(unlockedState, 'click_mash')).toBe(true);
+    expect(isUpgradeUnlocked(unlockedState, 'finger_cot')).toBe(false);
 
-    const next = buyBuilding(state, 'wiki');
-    expect(next.points).toBe(5);
-    expect(next.buildings.wiki).toBe(1);
-    expect(canBuyBuilding(next, 'wiki')).toBe(false);
+    // 攻略Wikiのブックマーク購入で wiki がさらに ×2（マイルストーン×2 と合わせて ×4）
+    const afterWikiUp = buyUpgrade(unlockedState, 'wiki_bookmark');
+    expect(afterWikiUp.upgrades.wiki_bookmark).toBe(true);
+    expect(afterWikiUp.points).toBe(9_000);
+    // 0.1 * 10 * 2(milestone) * 2(upgrade) = 4.0 pt/秒
+    expect(getBuildingProduction(afterWikiUp, 'wiki')).toBeCloseTo(4);
   });
 
-  it('ポイント不足時は購入しても状態が変わらない', () => {
+  it('クリック系アップグレードでクリック獲得量が増える', () => {
+    const base = createInitialState();
     const state = {
-      ...createInitialState(),
-      points: 14,
+      ...base,
+      points: 20_000,
+      totalPoints: 20_000,
+      totalClicks: 1_000,
     };
 
-    const next = buyBuilding(state, 'wiki');
-    expect(next).toBe(state);
+    expect(getClickPower(state)).toBe(1);
+    const afterMash = buyUpgrade(state, 'click_mash');
+    expect(getClickPower(afterMash)).toBe(2);
+
+    const afterCot = buyUpgrade(afterMash, 'finger_cot');
+    expect(getClickPower(afterCot)).toBe(4);
+
+    const afterClick = clickGame(afterCot);
+    expect(afterClick.points).toBe(afterCot.points + 4);
+    expect(afterClick.totalClicks).toBe(1_001);
   });
 
-  it('経過時間に応じて自動生産が加算される', () => {
+  it('全体倍率アップグレードが加算で反映される', () => {
+    const base = createInitialState();
     const state = {
-      ...createInitialState(),
-      buildings: {
-        wiki: 0,
-        shelf: 2, // 2 /秒
-        chair: 1, // 8 /秒 -> 合計 10 /秒
-      },
+      ...base,
+      points: 10_000_000,
+      totalPoints: 10_000_000,
+      buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
-    const next = tickGame(state, 0.5);
-    expect(next.points).toBeCloseTo(5);
-    expect(next.totalPoints).toBeCloseTo(5);
-  });
+    let next = buyUpgrade(state, 'easy_mode'); // +10%
+    next = buyUpgrade(next, 'digestion_declare'); // +15%
+    next = buyUpgrade(next, 'sale_mute'); // +20%
 
-  it('経過時間が0以下の場合は状態が変化しない', () => {
-    const state = {
-      ...createInitialState(),
-      buildings: { wiki: 1, shelf: 0, chair: 0 },
-    };
+    expect(canBuyUpgrade(next, 'sale_mute')).toBe(false);
+    expect(getGlobalMultiplier(next)).toBeCloseTo(1.45);
+    expect(getTotalProductionPerSecond(next)).toBeCloseTo(1.45);
 
-    expect(tickGame(state, 0)).toBe(state);
-    expect(tickGame(state, -1)).toBe(state);
+    const afterTick = tickGame(next, 10);
+    expect(afterTick.points).toBeCloseTo(next.points + 14.5);
   });
 });

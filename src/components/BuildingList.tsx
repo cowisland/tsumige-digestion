@@ -1,21 +1,74 @@
+import { useState } from 'react';
 import { BUILDINGS } from '../game/data';
-import { canBuyBuilding, getBuildingCost, getBuildingProduction } from '../game/engine';
+import {
+  canBuyBuilding,
+  getBuildingProduction,
+  getBuildingUnitProduction,
+  getBulkBuildingCost,
+  getNextMilestone,
+  isBuildingUnlocked,
+  type BuyAmount,
+} from '../game/engine';
 import { formatNumber, formatProduction } from '../game/format';
 import { useGame } from '../game/GameContext';
 import styles from './BuildingList.module.css';
 
 export function BuildingList() {
   const { state, purchaseBuilding } = useGame();
+  const [buyAmount, setBuyAmount] = useState<BuyAmount>(1);
 
   return (
-    <section className={styles.panel} aria-label="設備リスト">
-      <h2 className={styles.heading}>設備</h2>
+    <section className={styles.section} aria-label="設備リスト">
+      <div className={styles.toolbar}>
+        <span className={styles.toolbarLabel}>購入数</span>
+        <div className={styles.amountToggle} role="group" aria-label="購入数の切り替え">
+          <button
+            type="button"
+            className={`${styles.amountButton} ${buyAmount === 1 ? styles.amountActive : ''}`}
+            onClick={() => setBuyAmount(1)}
+          >
+            x1
+          </button>
+          <button
+            type="button"
+            className={`${styles.amountButton} ${buyAmount === 10 ? styles.amountActive : ''}`}
+            onClick={() => setBuyAmount(10)}
+          >
+            x10
+          </button>
+        </div>
+      </div>
+
       <ul className={styles.list}>
         {BUILDINGS.map((building) => {
+          const unlocked = isBuildingUnlocked(state, building.id);
           const owned = state.buildings[building.id] ?? 0;
-          const nextCost = getBuildingCost(building.id, owned);
-          const totalProduction = getBuildingProduction(building.id, owned);
-          const affordable = canBuyBuilding(state, building.id);
+
+          if (!unlocked) {
+            return (
+              <li key={building.id} className={`${styles.item} ${styles.lockedItem}`}>
+                <div className={styles.info}>
+                  <div className={styles.titleRow}>
+                    <span className={`${styles.emoji} ${styles.silhouette}`} aria-hidden="true">
+                      ❓
+                    </span>
+                    <span className={styles.name}>？？？</span>
+                  </div>
+                  <p className={styles.flavor}>未解放の設備です</p>
+                </div>
+                <button type="button" className={styles.buyButton} disabled>
+                  <span className={styles.buyLabel}>未解放</span>
+                  <span className={styles.cost}>---</span>
+                </button>
+              </li>
+            );
+          }
+
+          const cost = getBulkBuildingCost(building.id, owned, buyAmount);
+          const unitSpeed = getBuildingUnitProduction(state, building.id);
+          const totalSpeed = getBuildingProduction(state, building.id);
+          const affordable = canBuyBuilding(state, building.id, buyAmount);
+          const nextMilestone = getNextMilestone(owned);
 
           return (
             <li key={building.id} className={styles.item}>
@@ -29,18 +82,25 @@ export function BuildingList() {
                 </div>
                 <p className={styles.flavor}>{building.flavor}</p>
                 <div className={styles.metrics}>
-                  <span>基礎: +{formatProduction(building.baseProduction)} /秒</span>
-                  <span>合計: +{formatProduction(totalProduction)} /秒</span>
+                  <span>1台あたり {formatProduction(unitSpeed)} pt/秒</span>
+                  <span>合計 {formatProduction(totalSpeed)} pt/秒</span>
                 </div>
+                <p className={styles.milestone}>
+                  {nextMilestone
+                    ? `次の強化まで あと${nextMilestone.remaining}台`
+                    : 'マイルストーン全達成'}
+                </p>
               </div>
               <button
                 type="button"
                 className={styles.buyButton}
                 disabled={!affordable}
-                onClick={() => purchaseBuilding(building.id)}
+                onClick={() => purchaseBuilding(building.id, buyAmount)}
               >
-                <span className={styles.buyLabel}>購入</span>
-                <span className={styles.cost}>{formatNumber(nextCost)} pt</span>
+                <span className={styles.buyLabel}>
+                  {buyAmount === 1 ? '購入' : `x${buyAmount} 購入`}
+                </span>
+                <span className={styles.cost}>{formatNumber(cost)} pt</span>
               </button>
             </li>
           );

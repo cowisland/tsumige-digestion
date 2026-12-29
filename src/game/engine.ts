@@ -200,7 +200,7 @@ export function getGlobalMultiplier(state: GameState): number {
   return 1 + bonus;
 }
 
-/** クリアメダルによる永続倍率（1 + 0.02 × クリアメダル数）を計算する */
+/** クリアメダルによる永続倍率（1 + 0.10 × クリアメダル数）を計算する */
 export function getMedalMultiplier(medals: number): number {
   const safeMedals = Math.max(0, Math.floor(medals));
   return 1 + MEDAL_BONUS_PER_UNIT * safeMedals;
@@ -555,8 +555,8 @@ export function createSaleBadge(
   const rx = Math.min(1, Math.max(0, randomFn()));
   const ry = Math.min(1, Math.max(0, randomFn()));
   return {
-    xPercent: 12 + rx * 76,
-    yPercent: 18 + ry * 64,
+    xPercent: 18 + rx * 64,
+    yPercent: 22 + ry * 56,
     expiresAt: nowMs + SALE_DURATION_MS,
   };
 }
@@ -573,12 +573,12 @@ export function pickSaleEffect(randomFn: () => number = Math.random): SaleEffect
   return effects[index];
 }
 
-/** 即時獲得セール効果のポイントを計算する（30分分、上限: 所持の15%＋10分分） */
+/** 即時獲得セール効果のポイントを計算する（5分分、上限: 所持の10%＋2分分） */
 export function calculateInstantSaleGain(state: GameState): number {
   const speed = getTotalProductionPerSecond(state);
-  const thirtyMinutes = speed * 30 * 60;
-  const cap = state.points * 0.15 + speed * 10 * 60;
-  return Math.max(0, Math.min(thirtyMinutes, cap));
+  const fiveMinutes = speed * 5 * 60;
+  const cap = state.points * 0.1 + speed * 2 * 60;
+  return Math.max(0, Math.min(fiveMinutes, cap));
 }
 
 /** 限定セール効果を状態に適用する */

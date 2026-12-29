@@ -209,17 +209,18 @@ describe('転生「新作ラッシュ」', () => {
     expect(getPointsForNextMedal(4_000_000)).toBe(5_000_000);
   });
 
-  it('クリアメダル倍率（1 + 0.02 * クリアメダル数）が消化速度とクリックの両方に適用される', () => {
+  it('クリアメダル倍率（1 + 0.10 * クリアメダル数）が消化速度とクリックの両方に適用される', () => {
     const base = createInitialState();
     const state = {
       ...base,
-      medals: 10, // +20% -> 1.2倍
-      buildings: { ...base.buildings, shelf: 1 }, // 1 * 1.2 = 1.2 pt/秒
+      medals: 10, // +100% -> 2.0倍
+      buildings: { ...base.buildings, shelf: 1 }, // 1 * 2.0 = 2.0 pt/秒
     };
 
-    expect(getMedalMultiplier(10)).toBeCloseTo(1.2);
-    expect(getTotalProductionPerSecond(state)).toBeCloseTo(1.2);
-    expect(getClickPower(state)).toBeCloseTo(1.2);
+    expect(getMedalMultiplier(5)).toBeCloseTo(1.5);
+    expect(getMedalMultiplier(10)).toBeCloseTo(2.0);
+    expect(getTotalProductionPerSecond(state)).toBeCloseTo(2.0);
+    expect(getClickPower(state)).toBeCloseTo(2.0);
   });
 
   it('転生すると設備・ポイント・アップグレード・周回累計がリセットされ、クリアメダル・実績・統計が保持される', () => {
@@ -333,20 +334,20 @@ describe('限定セールイベント', () => {
     expect(pickSaleEffect(() => 0.9)).toBe('stack_boost');
   });
 
-  it('即時獲得は30分分（上限: 所持15%＋10分分）を加算する', () => {
+  it('即時獲得は5分分（上限: 所持10%＋2分分）を加算する', () => {
     const base = createInitialState();
     const state = {
       ...base,
       points: 1000,
       buildings: { ...base.buildings, shelf: 10 }, // 1 * 10 * 2 = 20 pt/秒
     };
-    // 30分 = 20 * 1800 = 36000
-    // 上限 = 1000 * 0.15 + 20 * 600 = 150 + 12000 = 12150
-    expect(calculateInstantSaleGain(state)).toBe(12_150);
+    // 5分 = 20 * 300 = 6000
+    // 上限 = 1000 * 0.10 + 20 * 120 = 100 + 2400 = 2500
+    expect(calculateInstantSaleGain(state)).toBe(2_500);
 
     const result = applySaleBonus(state, 'instant');
-    expect(result.instantGained).toBe(12_150);
-    expect(result.nextState.points).toBe(13_150);
+    expect(result.instantGained).toBe(2_500);
+    expect(result.nextState.points).toBe(3_500);
     expect(result.nextState.saleClicks).toBe(1);
   });
 

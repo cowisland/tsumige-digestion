@@ -26,8 +26,8 @@ export const MILESTONE_THRESHOLDS = [10, 25, 50, 100] as const;
 /** 転生に必要な周回累計獲得ポイント */
 export const PRESTIGE_THRESHOLD = 1_000_000;
 
-/** クリアメダル1個あたりの消化速度ボーナス（+2%） */
-export const MEDAL_BONUS_PER_UNIT = 0.02;
+/** クリアメダル1個あたりの消化速度ボーナス（+10%） */
+export const MEDAL_BONUS_PER_UNIT = 0.1;
 
 /** 積みゲーの山の基準ポイントと上限段数 */
 export const STACK_BASE_POINTS = 100;

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUTO_PLAYER_SPRITE,
-  DUAL_MONITOR_DESK_SPRITE,
+  BASE_MONITOR_DESK_SPRITE,
   GAMING_CHAIR_SPRITE,
   HAKU_CLONE_SPRITE,
   HAKU_FLOOR_SPRITE,
   HAKU_SIT_SPRITE,
+  HAKU_TAIL_SPRITE,
   HAKU_TEA_SPRITE,
+  HAKU_WALK_1_SPRITE,
+  HAKU_WALK_2_SPRITE,
   HOLOGRAM_AI_SPRITE,
+  SECOND_MONITOR_SPRITE,
   TIME_CLOCK_SPRITE,
   WIKI_POSTER_SPRITE,
 } from '../src/components/sprites';
@@ -17,8 +21,10 @@ import {
   getParallelCloneCount,
   getShelfTierCount,
   getTimeOfDay,
+  pickWalkSpot,
   rollWeather,
   TIME_PHASE_DURATION_MS,
+  WALK_SPOTS,
 } from '../src/game/roomState';
 
 describe('部屋シーン状態ヘルパー', () => {
@@ -64,11 +70,15 @@ describe('部屋シーン状態ヘルパー', () => {
     const allSprites = [
       HAKU_FLOOR_SPRITE,
       HAKU_SIT_SPRITE,
+      HAKU_TAIL_SPRITE,
       HAKU_TEA_SPRITE,
+      HAKU_WALK_1_SPRITE,
+      HAKU_WALK_2_SPRITE,
       HAKU_CLONE_SPRITE,
       WIKI_POSTER_SPRITE,
       GAMING_CHAIR_SPRITE,
-      DUAL_MONITOR_DESK_SPRITE,
+      BASE_MONITOR_DESK_SPRITE,
+      SECOND_MONITOR_SPRITE,
       AUTO_PLAYER_SPRITE,
       HOLOGRAM_AI_SPRITE,
       TIME_CLOCK_SPRITE,
@@ -108,5 +118,10 @@ describe('部屋シーン状態ヘルパー', () => {
     expect(rollWeather(() => 0.89)).toBe('rain');
     expect(rollWeather(() => 0.9)).toBe('snow');
     expect(rollWeather(() => 0.99)).toBe('snow');
+  });
+
+  it('散歩の目的地は乱数に応じて選ばれる', () => {
+    expect(pickWalkSpot(() => 0)).toEqual(WALK_SPOTS[0]);
+    expect(pickWalkSpot(() => 0.99)).toEqual(WALK_SPOTS[WALK_SPOTS.length - 1]);
   });
 });

@@ -29,7 +29,8 @@ export function PrestigePanel() {
       <div className={styles.headerBox}>
         <h2 className={styles.heading}>新作ラッシュ（転生）</h2>
         <p className={styles.lead}>
-          周回累計獲得 1,000,000 pt 以上で転生し、永続ボーナスを持つクリアメダルを獲得できます。
+          周回累計獲得 1,000,000 pt 以上で転生し、永続ボーナス（1枚あたり +10%）を持つクリアメダルを獲得できます。
+          1周目は自動プレイ装置までで初転生し、2周目以降にクリアメダル倍率を活かしてAI・時間拡張ルーム・並行世界プレイヤーを解放していくのがおすすめです。
         </p>
       </div>
 

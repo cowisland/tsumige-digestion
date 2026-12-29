@@ -5,6 +5,7 @@ import {
   getBuildingProduction,
   getBuildingUnitProduction,
   getBulkBuildingCost,
+  getMilestoneMultiplier,
   getNextMilestone,
   isBuildingUnlocked,
   type BuyAmount,
@@ -68,6 +69,7 @@ export function BuildingList() {
           const unitSpeed = getBuildingUnitProduction(state, building.id);
           const totalSpeed = getBuildingProduction(state, building.id);
           const affordable = canBuyBuilding(state, building.id, buyAmount);
+          const milestoneMult = getMilestoneMultiplier(owned);
           const nextMilestone = getNextMilestone(owned);
           const progressRatio = nextMilestone
             ? Math.min(100, Math.round((owned / nextMilestone.target) * 100))
@@ -94,8 +96,8 @@ export function BuildingList() {
                 <div className={styles.milestoneBox}>
                   <p className={styles.milestone}>
                     {nextMilestone
-                      ? `次の強化まで あと${nextMilestone.remaining}台 (${owned}/${nextMilestone.target})`
-                      : 'マイルストーン全達成'}
+                      ? `自動強化(現在 ×${milestoneMult}) 次の×2まで あと${nextMilestone.remaining}台 (${owned}/${nextMilestone.target})`
+                      : `自動強化(最大 ×${milestoneMult}) 全達成`}
                   </p>
                   <div className={styles.progressTrack} aria-hidden="true">
                     <div

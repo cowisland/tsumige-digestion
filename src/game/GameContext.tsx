@@ -125,7 +125,7 @@ function loadInitialBootstrap(): InitialBootstrap {
   return {
     state: checked.nextState,
     offlineReward:
-      loaded.offlineGained > 0
+      loaded.offlineGained > 0 && loaded.offlineSeconds >= 60
         ? { gained: loaded.offlineGained, seconds: loaded.offlineSeconds }
         : null,
     initialUnlocked: checked.newlyUnlocked,

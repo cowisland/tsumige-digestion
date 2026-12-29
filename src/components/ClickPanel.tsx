@@ -7,6 +7,7 @@ import {
 import { useGame } from '../game/GameContext';
 import { formatNumber } from '../game/format';
 import { RoomScene } from './RoomScene';
+import { SaleBadge } from './SaleBadge';
 import styles from './ClickPanel.module.css';
 
 interface FloatingGain {
@@ -71,6 +72,7 @@ export function ClickPanel() {
       )}
 
       <div className={styles.roomWrap}>
+        <SaleBadge />
         {floatingGains.map((item) => (
           <span
             key={item.id}

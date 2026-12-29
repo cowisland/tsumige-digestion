@@ -5,7 +5,6 @@ import { BuildingList } from './components/BuildingList';
 import { ClickPanel } from './components/ClickPanel';
 import { OfflineDialog } from './components/OfflineDialog';
 import { PrestigePanel } from './components/PrestigePanel';
-import { SaleBadge } from './components/SaleBadge';
 import { SettingsPanel } from './components/SettingsPanel';
 import { UpgradeList } from './components/UpgradeList';
 import { UPGRADES } from './game/data';
@@ -31,7 +30,6 @@ function GameLayout() {
   return (
     <div className={styles.container}>
       <AchievementToast />
-      <SaleBadge />
 
       <header className={styles.header}>
         <h1 className={styles.title}>積みゲー消化大作戦</h1>

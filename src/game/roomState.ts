@@ -24,7 +24,8 @@ export interface SkyAppearance {
   celestialColor: string;
   celestialY: number;
   showStars: boolean;
-  roomOverlay: string;
+  ambientGradient: string;
+  blendMode: 'multiply' | 'screen' | 'normal';
 }
 
 export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
@@ -34,9 +35,10 @@ export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
     skyColor: '#7dd3fc',
     celestialType: 'sun',
     celestialColor: '#fde047',
-    celestialY: 25,
+    celestialY: 22,
     showStars: false,
-    roomOverlay: 'rgba(254, 243, 199, 0.06)',
+    ambientGradient: 'linear-gradient(180deg, rgba(254, 240, 138, 0.07), rgba(253, 186, 116, 0.04))',
+    blendMode: 'screen',
   },
   noon: {
     label: '昼',
@@ -46,7 +48,8 @@ export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
     celestialColor: '#facc15',
     celestialY: 14,
     showStars: false,
-    roomOverlay: 'rgba(255, 255, 255, 0)',
+    ambientGradient: 'linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0))',
+    blendMode: 'normal',
   },
   evening: {
     label: '夕方',
@@ -54,9 +57,10 @@ export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
     skyColor: '#fb923c',
     celestialType: 'sun',
     celestialColor: '#ef4444',
-    celestialY: 27,
+    celestialY: 24,
     showStars: false,
-    roomOverlay: 'rgba(234, 88, 12, 0.14)',
+    ambientGradient: 'linear-gradient(180deg, rgba(249, 115, 22, 0.24), rgba(124, 45, 18, 0.22))',
+    blendMode: 'multiply',
   },
   night: {
     label: '夜',
@@ -66,7 +70,8 @@ export const SKY_APPEARANCES: Record<TimeOfDay, SkyAppearance> = {
     celestialColor: '#fef08a',
     celestialY: 15,
     showStars: true,
-    roomOverlay: 'rgba(15, 23, 42, 0.28)',
+    ambientGradient: 'linear-gradient(180deg, rgba(15, 23, 58, 0.44), rgba(10, 15, 35, 0.48))',
+    blendMode: 'multiply',
   },
 };
 
@@ -137,4 +142,27 @@ export function getParallelCloneCount(owned: number): number {
   if (owned < 5) return 1;
   if (owned < 15) return 2;
   return 3;
+}
+
+export interface WalkSpot {
+  id: 'shelf' | 'window' | 'stack' | 'stretch';
+  x: number;
+  y: number;
+  label: string;
+}
+
+export const WALK_SPOTS: readonly WalkSpot[] = [
+  { id: 'shelf', x: 170, y: 92, label: '本棚の前' },
+  { id: 'window', x: 122, y: 90, label: '窓の外を見る' },
+  { id: 'stack', x: 204, y: 102, label: '積みゲーの山を眺める' },
+  { id: 'stretch', x: 144, y: 100, label: '伸びをする' },
+] as const;
+
+/** ランダムに散歩の目的地を選ぶ */
+export function pickWalkSpot(randomFn: () => number = Math.random): WalkSpot {
+  const index = Math.min(
+    WALK_SPOTS.length - 1,
+    Math.max(0, Math.floor(randomFn() * WALK_SPOTS.length)),
+  );
+  return WALK_SPOTS[index];
 }

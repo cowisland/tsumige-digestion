@@ -34,6 +34,12 @@ import {
   loadFromStorage,
   saveToStorage,
 } from './save';
+import {
+  loadSoundSettings,
+  saveSoundSettings,
+  soundManager,
+  type SoundSettings,
+} from './sound';
 
 type GameAction =
   | { type: 'CLICK' }
@@ -91,6 +97,7 @@ interface GameContextValue {
   offlineReward: OfflineReward | null;
   toasts: ToastItem[];
   activeSaleBadge: ActiveSaleBadge | null;
+  soundSettings: SoundSettings;
   dismissOfflineReward: () => void;
   dismissToast: (key: number) => void;
   playClick: () => void;
@@ -98,6 +105,8 @@ interface GameContextValue {
   purchaseUpgrade: (upgradeId: UpgradeId) => void;
   executePrestige: () => void;
   claimSaleBadge: () => void;
+  toggleBgm: () => void;
+  toggleSe: () => void;
   exportData: () => string;
   importData: (encoded: string) => ImportResult;
   hardReset: () => void;
@@ -143,6 +152,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     bootstrapRef.current.offlineReward,
   );
   const [activeSaleBadge, setActiveSaleBadge] = useState<ActiveSaleBadge | null>(null);
+  const [soundSettings, setSoundSettings] = useState<SoundSettings>(() => loadSoundSettings());
   const nextSaleAtRef = useRef<number>(scheduleNextSale(Date.now()));
 
   const toastSeqRef = useRef(0);
@@ -186,6 +196,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
     if (newlyUnlocked.length > 0) {
       pushToasts(newlyUnlocked.map((id) => ({ kind: 'achievement', id })));
+      soundManager.playAchievement();
     }
   }, [state.achievements]);
 
@@ -225,6 +236,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const badge = createSaleBadge(now);
         activeSaleRef.current = badge;
         setActiveSaleBadge(badge);
+        soundManager.playSale();
       }
     }, 100);
 
@@ -246,6 +258,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         saveToStorage(stateRef.current);
+        soundManager.handleVisibilityChange(true);
+      } else {
+        soundManager.handleVisibilityChange(false);
       }
     };
 
@@ -260,6 +275,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const purchaseBuilding = (buildingId: BuildingId, amount: BuyAmount = 1) => {
+    soundManager.unlockFromUserGesture(soundSettings);
     const nextState = checkAchievements(
       buyBuilding(stateRef.current, buildingId, amount),
     ).nextState;
@@ -269,9 +285,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stateRef.current = nextState;
     dispatch({ type: 'BUY_BUILDING', buildingId, amount });
     saveToStorage(nextState);
+    soundManager.playPurchase();
   };
 
   const purchaseUpgrade = (upgradeId: UpgradeId) => {
+    soundManager.unlockFromUserGesture(soundSettings);
     const nextState = checkAchievements(
       buyUpgrade(stateRef.current, upgradeId),
     ).nextState;
@@ -281,9 +299,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stateRef.current = nextState;
     dispatch({ type: 'BUY_UPGRADE', upgradeId });
     saveToStorage(nextState);
+    soundManager.playPurchase();
   };
 
   const executePrestige = () => {
+    soundManager.unlockFromUserGesture(soundSettings);
     const nextState = checkAchievements(performPrestige(stateRef.current)).nextState;
     if (nextState === stateRef.current) {
       return;
@@ -291,12 +311,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stateRef.current = nextState;
     dispatch({ type: 'PRESTIGE' });
     saveToStorage(nextState);
+    soundManager.playPrestige();
   };
 
   const claimSaleBadge = () => {
     if (!activeSaleRef.current) {
       return;
     }
+    soundManager.unlockFromUserGesture(soundSettings);
     const effect = pickSaleEffect();
     const result = applySaleBonus(stateRef.current, effect);
     const nextState = checkAchievements(result.nextState).nextState;
@@ -304,6 +326,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stateRef.current = nextState;
     dispatch({ type: 'APPLY_SALE', effect });
     saveToStorage(nextState);
+    soundManager.playSale();
 
     activeSaleRef.current = null;
     setActiveSaleBadge(null);
@@ -372,18 +395,42 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((item) => item.key !== key));
   };
 
+  const toggleBgm = () => {
+    const next = { ...soundSettings, bgmEnabled: !soundSettings.bgmEnabled };
+    setSoundSettings(next);
+    saveSoundSettings(next);
+    soundManager.unlockFromUserGesture(next);
+  };
+
+  const toggleSe = () => {
+    const next = { ...soundSettings, seEnabled: !soundSettings.seEnabled };
+    setSoundSettings(next);
+    saveSoundSettings(next);
+    soundManager.unlockFromUserGesture(next);
+    if (next.seEnabled) {
+      soundManager.playClick();
+    }
+  };
+
   const value: GameContextValue = {
     state,
     offlineReward,
     toasts,
     activeSaleBadge,
+    soundSettings,
     dismissOfflineReward: () => setOfflineReward(null),
     dismissToast,
-    playClick: () => dispatch({ type: 'CLICK' }),
+    playClick: () => {
+      soundManager.unlockFromUserGesture(soundSettings);
+      soundManager.playClick();
+      dispatch({ type: 'CLICK' });
+    },
     purchaseBuilding,
     purchaseUpgrade,
     executePrestige,
     claimSaleBadge,
+    toggleBgm,
+    toggleSe,
     exportData,
     importData,
     hardReset,

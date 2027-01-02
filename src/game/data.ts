@@ -29,9 +29,10 @@ export const PRESTIGE_THRESHOLD = 1_000_000;
 /** クリアメダル1個あたりの消化速度ボーナス（+10%） */
 export const MEDAL_BONUS_PER_UNIT = 0.1;
 
-/** 積みゲーの山の基準ポイントと上限段数 */
+/** クリアの山の基準ポイント・上限段数・1段あたりの消化速度ボーナス（+1%） */
 export const STACK_BASE_POINTS = 100;
 export const MAX_STACK_HEIGHT = 20;
+export const CLEAR_MOUNTAIN_BONUS_PER_LEVEL = 0.01;
 
 /** 限定セールバッジの出現平均間隔（5分） */
 export const SALE_AVG_INTERVAL_MS = 5 * 60 * 1000;

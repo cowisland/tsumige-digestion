@@ -96,10 +96,12 @@ export function ClickPanel() {
         </button>
       </div>
 
-      <div className={styles.stackBox} aria-label="積みゲーの山">
+      <div className={styles.stackBox} aria-label="クリアの山">
         <div className={styles.stackHeader}>
-          <span>積みゲーの山</span>
-          <span className={styles.stackLevel}>高さ {stackCount} 段</span>
+          <span>クリアの山</span>
+          <span className={styles.stackLevel}>
+            高さ {stackCount}段・消化速度+{stackCount}%
+          </span>
         </div>
         <p className={styles.stackNext}>
           {pointsToNextStack === null

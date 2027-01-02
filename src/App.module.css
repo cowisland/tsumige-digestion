@@ -49,6 +49,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+.soundControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.soundButton {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.soundOn {
+  background-color: var(--bg-card);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.soundOff {
+  background-color: var(--bg-page);
+  color: var(--text-secondary);
+}
+
 .main {
   display: grid;
   grid-template-columns: minmax(340px, 1.35fr) minmax(300px, 1fr);

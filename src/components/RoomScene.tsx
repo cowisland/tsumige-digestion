@@ -327,12 +327,14 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
   const windowSkyColor =
     weather === 'rain'
       ? timePhase === 'night'
-        ? '#0f172a'
-        : '#475569'
+        ? '#172554'
+        : timePhase === 'evening'
+          ? '#7c6576'
+          : '#7b93ad'
       : weather === 'snow'
         ? timePhase === 'night'
           ? '#1e293b'
-          : '#94a3b8'
+          : '#cbd5e1'
         : sky.skyColor;
 
   const showCelestial = weather === 'sunny' || timePhase === 'night';
@@ -373,7 +375,7 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           <clipPath id="window-sky-clip">
             <rect x={112} y={16} width={56} height={42} />
           </clipPath>
-          {/* 静的ノイズ質感フィルタ（壁・床に目視できる程度に極薄で適用） */}
+          {/* 静的ノイズ質感フィルタ（壁・床の自然なザラつき） */}
           <filter
             id="room-noise"
             x="0%"
@@ -385,18 +387,17 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           >
             <feTurbulence
               type="fractalNoise"
-              baseFrequency="0.72"
+              baseFrequency="0.75"
               numOctaves="2"
               stitchTiles="stitch"
               result="noise"
             />
             <feColorMatrix
               type="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.11 0"
+              values="0.2 0 0 0 0  0 0.2 0 0 0  0 0 0.2 0 0  0 0 0 0.12 0"
               in="noise"
               result="softNoise"
             />
-            <feComposite in="softNoise" in2="SourceGraphic" operator="atop" />
           </filter>
           {/* 多段ぼかしSVGブルーム風フィルタ */}
           <filter id="hd-bloom" x="-50%" y="-50%" width="200%" height="200%">
@@ -413,15 +414,15 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
             <feGaussianBlur stdDeviation="2.5" />
           </filter>
           <filter id="hd-soft-blur" x="-15%" y="-15%" width="130%" height="130%">
-            <feGaussianBlur stdDeviation="0.9" />
+            <feGaussianBlur stdDeviation="0.4" />
           </filter>
           <linearGradient id="sun-beam-grad" x1="0.5" y1="0" x2="0.3" y2="1">
             <stop offset="0%" stopColor={beamColor} stopOpacity={beamOpacity} />
             <stop offset="100%" stopColor={beamColor} stopOpacity={0} />
           </linearGradient>
           <linearGradient id="floor-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3d302a" />
-            <stop offset="100%" stopColor="#241c18" />
+            <stop offset="0%" stopColor="#4f3b31" />
+            <stop offset="100%" stopColor="#2e211b" />
           </linearGradient>
           <radialGradient id="vignette-grad" cx="50%" cy="50%" r="72%">
             <stop offset="62%" stopColor="#000000" stopOpacity="0" />
@@ -440,16 +441,18 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           <rect x={-6} y={-4} width={292} height={106} className={styles.wall} />
           <rect x={-6} y={98} width={292} height={4} className={styles.wallTrim} />
 
-          {/* 床（壁と明確に区別する木目調＋パース板目線） */}
+          {/* 床（壁と明確に区別する木目調＋板目段差＋パース板目線） */}
           <rect x={-6} y={102} width={292} height={60} fill="url(#floor-grad)" />
           {/* 薄い色差の床板段差 */}
-          <rect x={-6} y={114} width={292} height={12} fill="rgba(255,255,255,0.025)" />
-          <rect x={-6} y={138} width={292} height={14} fill="rgba(0,0,0,0.06)" />
-          {/* 奥行き方向に収束するパース線（真っ黒な横線は使わない） */}
-          <line x1={80} y1={102} x2={-10} y2={158} stroke="rgba(0,0,0,0.14)" strokeWidth={1} />
-          <line x1={120} y1={102} x2={65} y2={158} stroke="rgba(0,0,0,0.14)" strokeWidth={1} />
-          <line x1={160} y1={102} x2={215} y2={158} stroke="rgba(0,0,0,0.14)" strokeWidth={1} />
-          <line x1={200} y1={102} x2={290} y2={158} stroke="rgba(0,0,0,0.14)" strokeWidth={1} />
+          <rect x={-6} y={102} width={292} height={11} fill="rgba(255,255,255,0.04)" />
+          <rect x={-6} y={113} width={292} height={13} fill="rgba(0,0,0,0.08)" />
+          <rect x={-6} y={126} width={292} height={15} fill="rgba(255,255,255,0.03)" />
+          <rect x={-6} y={141} width={292} height={18} fill="rgba(0,0,0,0.10)" />
+          {/* 奥行き方向に収束するパース線 */}
+          <line x1={70} y1={102} x2={-18} y2={158} stroke="rgba(0,0,0,0.22)" strokeWidth={1} />
+          <line x1={115} y1={102} x2={58} y2={158} stroke="rgba(0,0,0,0.22)" strokeWidth={1} />
+          <line x1={165} y1={102} x2={222} y2={158} stroke="rgba(0,0,0,0.22)" strokeWidth={1} />
+          <line x1={210} y1={102} x2={298} y2={158} stroke="rgba(0,0,0,0.22)" strokeWidth={1} />
 
           {/* 静的ノイズオーバーレイ（壁・床の質感） */}
           {!reducedMotion && (
@@ -574,7 +577,7 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           {/* 攻略Wiki: 床に接地した独立攻略本棚 */}
           {state.buildings.wiki > 0 && (
             <g className={poppedIds.wiki ? styles.popIn : undefined}>
-              <ellipse cx={16} cy={112} rx={12} ry={3} fill="rgba(0,0,0,0.4)" />
+              <ellipse cx={16} cy={112} rx={11} ry={2.5} fill="rgba(0,0,0,0.48)" />
               <rect x={6} y={86} width={20} height={26} fill="#78350f" />
               <rect x={8} y={88} width={16} height={22} fill="#451a03" />
               <rect x={9} y={90} width={4} height={8} fill="#ef4444" />
@@ -620,75 +623,81 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
             </g>
           )}
 
-          {/* 初期デスク＋1枚目モニター（床まで接地＋脚元の影） */}
+          {/* 初期デスク＋1枚目モニター（床まで接地＋脚元直下の影） */}
           <g>
-            <ellipse cx={30} cy={113} rx={7} ry={2.5} fill="rgba(0,0,0,0.45)" />
-            <ellipse cx={84} cy={113} rx={7} ry={2.5} fill="rgba(0,0,0,0.45)" />
-            <PixelSprite sprite={BASE_MONITOR_DESK_SPRITE} x={24} y={78} />
+            <ellipse cx={28} cy={117} rx={5} ry={2} fill="rgba(0,0,0,0.5)" />
+            <ellipse cx={82} cy={117} rx={5} ry={2} fill="rgba(0,0,0,0.5)" />
+            <PixelSprite sprite={BASE_MONITOR_DESK_SPRITE} x={24} y={83} />
             {/* 1枚目モニターの発光 */}
             <rect
               x={30}
-              y={82}
+              y={87}
               width={20}
               height={7}
               fill="#7dd3fc"
               opacity={0.42}
               filter={reducedMotion ? undefined : 'url(#hd-bloom)'}
             />
-            <rect x={30} y={82} width={20} height={7} className={styles.screenGlow} />
+            <rect x={30} y={87} width={20} height={7} className={styles.screenGlow} />
 
-            {/* デスクランプ（夕方・夜のみ点灯） */}
-            <rect x={80} y={86} width={4} height={5} fill="#475569" />
+            {/* デスクランプ（夕方・夜に点灯＋光のコーン） */}
+            <rect x={80} y={91} width={4} height={5} fill="#475569" />
+            <rect x={77} y={87} width={10} height={5} fill="#334155" />
             {isLampOn ? (
               <g>
+                <polygon
+                  points="78,92 86,92 94,108 70,108"
+                  fill="rgba(253, 224, 71, 0.28)"
+                  filter={reducedMotion ? undefined : 'url(#beam-blur)'}
+                />
                 <rect
-                  x={78}
-                  y={83}
+                  x={79}
+                  y={89}
                   width={6}
-                  height={4}
+                  height={3}
                   fill="#fde047"
                   filter={reducedMotion ? undefined : 'url(#hd-bloom)'}
                 />
                 <rect
-                  x={78}
-                  y={83}
+                  x={79}
+                  y={89}
                   width={6}
-                  height={4}
+                  height={3}
                   fill="#fef08a"
                   className={styles.lampFlicker}
                 />
               </g>
             ) : (
-              <rect x={78} y={83} width={6} height={4} fill="#64748b" />
+              <rect x={79} y={89} width={6} height={3} fill="#64748b" />
             )}
           </g>
 
           {/* セカンドモニター（所持数に応じて2枚目・3枚目・上段モニターが増えて賑やかに） */}
           {monitorCount > 0 && (
             <g className={poppedIds.monitor ? styles.popIn : undefined}>
-              <PixelSprite sprite={SECOND_MONITOR_SPRITE} x={56} y={78} />
+              <PixelSprite sprite={SECOND_MONITOR_SPRITE} x={56} y={83} />
               <rect
                 x={59}
-                y={82}
+                y={87}
                 width={20}
                 height={7}
                 fill="#7dd3fc"
                 opacity={0.42}
                 filter={reducedMotion ? undefined : 'url(#hd-bloom)'}
               />
-              <rect x={59} y={82} width={20} height={7} className={styles.screenGlow} />
+              <rect x={59} y={87} width={20} height={7} className={styles.screenGlow} />
 
               {monitorCount >= 5 && (
                 <g>
-                  <rect x={22} y={66} width={10} height={18} fill="#0f172a" />
-                  <rect x={24} y={68} width={6} height={14} fill="#38bdf8" className={styles.screenGlow} />
+                  <rect x={22} y={71} width={10} height={18} fill="#0f172a" />
+                  <rect x={24} y={73} width={6} height={14} fill="#38bdf8" className={styles.screenGlow} />
                 </g>
               )}
 
               {monitorCount >= 15 && (
                 <g>
-                  <rect x={44} y={62} width={24} height={13} fill="#0f172a" />
-                  <rect x={46} y={64} width={20} height={9} fill="#a78bfa" className={styles.screenGlow} />
+                  <rect x={44} y={67} width={24} height={13} fill="#0f172a" />
+                  <rect x={46} y={69} width={20} height={9} fill="#a78bfa" className={styles.screenGlow} />
                 </g>
               )}
             </g>
@@ -742,9 +751,9 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
             </g>
           )}
 
-          {/* 積みゲーの山（床に接地した大きくカラフルなソフトの積み重ね） */}
+          {/* クリアの山（床に接地した大きくカラフルなソフトの積み重ね） */}
           {stackHeight > 0 && (
-            <g aria-label={`積みゲーの山 ${stackHeight}段`}>
+            <g aria-label={`クリアの山 ${stackHeight}段`}>
               <ellipse cx={248} cy={132} rx={22} ry={4} fill="rgba(0,0,0,0.45)" />
               {Array.from({ length: stackHeight }).map((_, idx) => {
                 const w = Math.max(18, 38 - Math.floor(idx / 4) * 2);
@@ -768,13 +777,13 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
             </g>
           )}
 
-          {/* 主人公ハクの足元の影（足元にぴったり合わせる） */}
+          {/* 主人公ハクの足元の影（足元直下にぴったり合わせる） */}
           <ellipse
             cx={hakuX + 16}
-            cy={hakuY + 29}
-            rx={13}
-            ry={3.5}
-            fill="rgba(0, 0, 0, 0.45)"
+            cy={hakuY + 26}
+            rx={11}
+            ry={2.5}
+            fill="rgba(0, 0, 0, 0.5)"
           />
 
           {/* 主人公ハク */}
@@ -839,25 +848,25 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           </>
         )}
 
-        {/* === 前景レイヤー（床手前の観葉植物・ダンボールシルエット） === */}
+        {/* === 前景レイヤー（床手前に収まる観葉植物・箱シルエット） === */}
         <g
           filter={reducedMotion ? undefined : 'url(#hd-soft-blur)'}
           pointerEvents="none"
           className={styles.parallaxLayer}
           style={{
-            transform: `translate(${parallax.x * -3}px, ${parallax.y * -1.5}px)`,
+            transform: `translate(${parallax.x * -2}px, ${parallax.y * -1}px)`,
           }}
         >
           {/* 左下手前の観葉植物 */}
-          <ellipse cx={12} cy={154} rx={10} ry={3} fill="rgba(0,0,0,0.45)" />
-          <rect x={5} y={136} width={14} height={18} fill="#1e293b" opacity={0.85} />
-          <ellipse cx={12} cy={132} rx={11} ry={7} fill="#064e3b" opacity={0.78} />
-          <ellipse cx={20} cy={137} rx={7} ry={4} fill="#065f46" opacity={0.74} />
+          <ellipse cx={15} cy={150} rx={8} ry={2.2} fill="rgba(0,0,0,0.45)" />
+          <rect x={10} y={136} width={10} height={14} fill="#1e293b" opacity={0.9} />
+          <ellipse cx={15} cy={133} rx={9} ry={5.5} fill="#064e3b" opacity={0.85} />
+          <ellipse cx={21} cy={137} rx={5.5} ry={3.5} fill="#065f46" opacity={0.82} />
 
           {/* 右下手前の箱シルエット */}
-          <ellipse cx={264} cy={154} rx={14} ry={3} fill="rgba(0,0,0,0.45)" />
-          <rect x={250} y={140} width={28} height={14} fill="#1e293b" opacity={0.8} />
-          <rect x={254} y={135} width={20} height={5} fill="#334155" opacity={0.82} />
+          <ellipse cx={256} cy={150} rx={11} ry={2.2} fill="rgba(0,0,0,0.45)" />
+          <rect x={244} y={138} width={22} height={12} fill="#1e293b" opacity={0.88} />
+          <rect x={247} y={134} width={16} height={4} fill="#334155" opacity={0.88} />
         </g>
 
         {/* ビネット（四隅を軽く落とす） */}

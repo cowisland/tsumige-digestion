@@ -16,6 +16,7 @@ import {
   getBuildingCost,
   getBuildingProduction,
   getBulkBuildingCost,
+  getClearMountainMultiplier,
   getClickPower,
   getGlobalMultiplier,
   getMedalMultiplier,
@@ -119,8 +120,8 @@ describe('購入式アップグレード', () => {
     const afterWikiUp = buyUpgrade(unlockedState, 'wiki_bookmark');
     expect(afterWikiUp.upgrades.wiki_bookmark).toBe(true);
     expect(afterWikiUp.points).toBe(9_000);
-    // 0.1 * 10 * 2(milestone) * 2(upgrade) = 4.0 pt/秒
-    expect(getBuildingProduction(afterWikiUp, 'wiki')).toBeCloseTo(4);
+    // 0.1 * 10 * 2(milestone) * 2(upgrade) * 1.07(クリアの山7段) = 4.28 pt/秒
+    expect(getBuildingProduction(afterWikiUp, 'wiki')).toBeCloseTo(4.28);
   });
 
   it('クリック系アップグレード4種でクリック獲得量が増える', () => {
@@ -157,7 +158,7 @@ describe('購入式アップグレード', () => {
       ...base,
       points: 100_000_000,
       totalPoints: 100_000_000,
-      runTotalPoints: 100_000_000,
+      runTotalPoints: 100_000_000, // クリアの山20段 (+20% -> 1.2倍)
       buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
     };
 
@@ -168,10 +169,11 @@ describe('購入式アップグレード', () => {
 
     expect(canBuyUpgrade(next, 'new_game_ban')).toBe(false);
     expect(getGlobalMultiplier(next)).toBeCloseTo(1.7);
-    expect(getTotalProductionPerSecond(next)).toBeCloseTo(1.7);
+    // 1 * 1.7(全体) * 1.2(クリアの山20段) = 2.04
+    expect(getTotalProductionPerSecond(next)).toBeCloseTo(2.04);
 
     const afterTick = tickGame(next, 10);
-    expect(afterTick.points).toBeCloseTo(next.points + 17);
+    expect(afterTick.points).toBeCloseTo(next.points + 20.4);
   });
 
   it('アップグレード一覧は「購入可能 → 条件未達成 → 購入済み」（各グループ内コスト順）に並ぶ', () => {
@@ -262,7 +264,7 @@ describe('転生「新作ラッシュ」', () => {
   });
 });
 
-describe('積みゲーの山の段数計算', () => {
+describe('クリアの山の段数とボーナス計算', () => {
   it('100pt未満は0段、2倍ごとに1段増え、上限20段になる', () => {
     expect(getStackHeight(0)).toBe(0);
     expect(getStackHeight(99)).toBe(0);
@@ -272,6 +274,24 @@ describe('積みゲーの山の段数計算', () => {
     expect(getStackHeight(44_000)).toBe(9);
     expect(getStackHeight(1_000_000)).toBe(14);
     expect(getStackHeight(100_000_000)).toBe(20);
+  });
+
+  it('1段ごとに消化速度+1%（最大+20%）となり、他の倍率と乗算で重なる', () => {
+    expect(getClearMountainMultiplier(0)).toBe(1);
+    expect(getClearMountainMultiplier(100)).toBeCloseTo(1.01);
+    expect(getClearMountainMultiplier(44_000)).toBeCloseTo(1.09);
+    expect(getClearMountainMultiplier(100_000_000)).toBeCloseTo(1.2);
+
+    const base = createInitialState();
+    const state = {
+      ...base,
+      medals: 5, // 1.5倍
+      runTotalPoints: 1_000_000, // 14段 -> 1.14倍
+      feverRemainingSeconds: 10, // 7倍
+      buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
+    };
+    // 1 * 1.5 * 7 * 1.14 = 11.97
+    expect(getTotalProductionPerSecond(state)).toBeCloseTo(11.97);
   });
 
   it('次の段までの残りポイントを計算でき、20段到達時はnullになる', () => {
@@ -368,7 +388,8 @@ describe('限定セールイベント', () => {
 
     const ended = tickGame(mid, 25);
     expect(ended.feverRemainingSeconds).toBe(0);
-    expect(getTotalProductionPerSecond(ended)).toBe(1);
+    // runTotalPoints が 245pt（クリアの山2段 = ×1.02）になり、フィーバー×7が解除されて 1.02 になる
+    expect(getTotalProductionPerSecond(ended)).toBeCloseTo(1.02);
   });
 
   it('積み増しは10分間クリック×10、終了すると元に戻る', () => {

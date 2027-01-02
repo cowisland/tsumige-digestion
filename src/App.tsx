@@ -16,7 +16,7 @@ import styles from './App.module.css';
 type RightTab = 'buildings' | 'upgrades' | 'prestige' | 'achievements';
 
 function GameLayout() {
-  const { state } = useGame();
+  const { state, soundSettings, toggleBgm, toggleSe } = useGame();
   const [activeTab, setActiveTab] = useState<RightTab>('buildings');
   const totalSpeed = getTotalProductionPerSecond(state);
   const buyableUpgradeCount = UPGRADES.filter((u) => canBuyUpgrade(state, u.id)).length;
@@ -45,6 +45,24 @@ function GameLayout() {
           <div className={styles.summaryItem}>
             <span className={styles.summaryLabel}>クリアメダル</span>
             <span className={styles.summaryValue}>🏅 {formatNumber(state.medals)}</span>
+          </div>
+          <div className={styles.soundControls} aria-label="サウンド設定">
+            <button
+              type="button"
+              className={`${styles.soundButton} ${soundSettings.bgmEnabled ? styles.soundOn : styles.soundOff}`}
+              onClick={toggleBgm}
+              aria-pressed={soundSettings.bgmEnabled}
+            >
+              🎵 BGM {soundSettings.bgmEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              className={`${styles.soundButton} ${soundSettings.seEnabled ? styles.soundOn : styles.soundOff}`}
+              onClick={toggleSe}
+              aria-pressed={soundSettings.seEnabled}
+            >
+              🔊 SE {soundSettings.seEnabled ? 'ON' : 'OFF'}
+            </button>
           </div>
         </div>
       </header>

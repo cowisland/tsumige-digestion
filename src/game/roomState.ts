@@ -154,7 +154,7 @@ export interface WalkSpot {
 export const WALK_SPOTS: readonly WalkSpot[] = [
   { id: 'shelf', x: 170, y: 92, label: '本棚の前' },
   { id: 'window', x: 122, y: 90, label: '窓の外を見る' },
-  { id: 'stack', x: 204, y: 102, label: '積みゲーの山を眺める' },
+  { id: 'stack', x: 204, y: 102, label: 'クリアの山を眺める' },
   { id: 'stretch', x: 144, y: 100, label: '伸びをする' },
 ] as const;
 

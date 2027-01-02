@@ -2,6 +2,7 @@ import {
   ACHIEVEMENTS,
   BUILDING_MAP,
   BUILDINGS,
+  CLEAR_MOUNTAIN_BONUS_PER_LEVEL,
   COST_GROWTH_RATE,
   FEVER_DURATION_SECONDS,
   FEVER_MULTIPLIER,
@@ -228,7 +229,16 @@ export function getBuildingUnitProduction(
   const globalMult = getGlobalMultiplier(state);
   const medalMult = getMedalMultiplier(state.medals);
   const feverMult = getFeverMultiplier(state);
-  return def.baseProduction * milestoneMult * upgradeMult * globalMult * medalMult * feverMult;
+  const mountainMult = getClearMountainMultiplier(state.runTotalPoints);
+  return (
+    def.baseProduction *
+    milestoneMult *
+    upgradeMult *
+    globalMult *
+    medalMult *
+    feverMult *
+    mountainMult
+  );
 }
 
 /** 指定した設備の合計消化速度（pt/秒）を計算する */
@@ -448,13 +458,18 @@ export function performPrestige(state: GameState): GameState {
   };
 }
 
-/** 周回累計獲得から積みゲーの山の段数（0〜20段）を計算する */
+/** 周回累計獲得からクリアの山の段数（0〜20段）を計算する */
 export function getStackHeight(runTotalPoints: number): number {
   if (!Number.isFinite(runTotalPoints) || runTotalPoints < STACK_BASE_POINTS) {
     return 0;
   }
   const level = Math.floor(Math.log2(runTotalPoints / STACK_BASE_POINTS)) + 1;
   return Math.min(MAX_STACK_HEIGHT, Math.max(0, level));
+}
+
+/** クリアの山の段数に応じた消化速度倍率（1段ごとに+1%、最大+20%）を計算する */
+export function getClearMountainMultiplier(runTotalPoints: number): number {
+  return 1 + CLEAR_MOUNTAIN_BONUS_PER_LEVEL * getStackHeight(runTotalPoints);
 }
 
 /** 次の段までに必要な残り周回累計獲得ポイントを返す（上限到達時は null） */

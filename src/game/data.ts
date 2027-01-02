@@ -29,6 +29,9 @@ export const PRESTIGE_THRESHOLD = 1_000_000;
 /** クリアメダル1個あたりの消化速度ボーナス（+10%） */
 export const MEDAL_BONUS_PER_UNIT = 0.1;
 
+/** 実績1つあたりの消化速度ボーナス（+1%） */
+export const ACHIEVEMENT_BONUS_PER_UNIT = 0.01;
+
 /** クリアの山の基準ポイント・上限段数・1段あたりの消化速度ボーナス（+1%） */
 export const STACK_BASE_POINTS = 100;
 export const MAX_STACK_HEIGHT = 20;

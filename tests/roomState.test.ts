@@ -21,6 +21,8 @@ import {
   getParallelCloneCount,
   getShelfTierCount,
   getTimeOfDay,
+  HAKU_SPEECH_LINES,
+  pickSpeechLine,
   pickWalkSpot,
   rollWeather,
   TIME_PHASE_DURATION_MS,
@@ -123,5 +125,16 @@ describe('部屋シーン状態ヘルパー', () => {
   it('散歩の目的地は乱数に応じて選ばれる', () => {
     expect(pickWalkSpot(() => 0)).toEqual(WALK_SPOTS[0]);
     expect(pickWalkSpot(() => 0.99)).toEqual(WALK_SPOTS[WALK_SPOTS.length - 1]);
+  });
+
+  it('ハクの吹き出しは各タイミング3パターン以上あり、直前と同じ文言を連続選択しない', () => {
+    const triggers = ['purchase', 'achievement', 'prestige', 'sale'] as const;
+    for (const trigger of triggers) {
+      const lines = HAKU_SPEECH_LINES[trigger];
+      expect(lines.length).toBeGreaterThanOrEqual(3);
+      const first = lines[0];
+      const next = pickSpeechLine(trigger, first, () => 0);
+      expect(next).not.toBe(first);
+    }
   });
 });

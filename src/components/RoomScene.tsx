@@ -87,7 +87,7 @@ interface RoomSceneProps {
 }
 
 export function RoomScene({ isJumping }: RoomSceneProps) {
-  const { state } = useGame();
+  const { state, hakuSpeech } = useGame();
   const prevBuildingsRef = useRef(state.buildings);
   const [poppedIds, setPoppedIds] = useState<Partial<Record<BuildingId, boolean>>>({});
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
@@ -363,6 +363,21 @@ export function RoomScene({ isJumping }: RoomSceneProps) {
           {weatherInfo.emoji} {weatherInfo.label}
         </span>
       </div>
+
+      {hakuSpeech && (
+        <div
+          key={hakuSpeech.key}
+          className={styles.speechBubble}
+          style={{
+            left: `clamp(18%, ${((hakuX + 16) / 280) * 100}%, 82%)`,
+            top: `max(8%, ${((hakuY - 6) / 158) * 100}%)`,
+          }}
+          role="status"
+          aria-live="polite"
+        >
+          {hakuSpeech.text}
+        </div>
+      )}
 
       <svg
         viewBox="0 0 280 158"

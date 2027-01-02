@@ -1,5 +1,6 @@
 import {
   ACHIEVEMENTS,
+  ACHIEVEMENT_BONUS_PER_UNIT,
   BUILDING_MAP,
   BUILDINGS,
   CLEAR_MOUNTAIN_BONUS_PER_LEVEL,
@@ -217,6 +218,22 @@ export function getClickBoostMultiplier(state: GameState): number {
   return state.clickBoostRemainingSeconds > 0 ? STACK_BOOST_MULTIPLIER : 1;
 }
 
+/** 達成済み実績の数を返す */
+export function getUnlockedAchievementCount(state: GameState): number {
+  let count = 0;
+  for (const def of ACHIEVEMENTS) {
+    if (state.achievements[def.id]) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** 実績ボーナス倍率（1 + 0.01 × 達成数、最大+10%）を計算する */
+export function getAchievementMultiplier(state: GameState): number {
+  return 1 + ACHIEVEMENT_BONUS_PER_UNIT * getUnlockedAchievementCount(state);
+}
+
 /** 設備1台あたりの現在の消化速度（pt/秒）を計算する */
 export function getBuildingUnitProduction(
   state: GameState,
@@ -230,6 +247,7 @@ export function getBuildingUnitProduction(
   const medalMult = getMedalMultiplier(state.medals);
   const feverMult = getFeverMultiplier(state);
   const mountainMult = getClearMountainMultiplier(state.runTotalPoints);
+  const achievementMult = getAchievementMultiplier(state);
   return (
     def.baseProduction *
     milestoneMult *
@@ -237,8 +255,57 @@ export function getBuildingUnitProduction(
     globalMult *
     medalMult *
     feverMult *
-    mountainMult
+    mountainMult *
+    achievementMult
   );
+}
+
+export interface ProductionBreakdown {
+  /** 設備合計（基礎 × マイルストーン × 設備個別アップグレード） */
+  baseBuildingSpeed: number;
+  globalUpgradeMultiplier: number;
+  medalMultiplier: number;
+  clearMountainMultiplier: number;
+  achievementMultiplier: number;
+  feverMultiplier: number;
+  totalSpeed: number;
+}
+
+/** 消化速度の内訳と最終速度を計算する */
+export function getProductionBreakdown(state: GameState): ProductionBreakdown {
+  const baseBuildingSpeed = BUILDINGS.reduce((sum, def) => {
+    const owned = Math.max(0, Math.floor(state.buildings[def.id] ?? 0));
+    if (owned === 0) {
+      return sum;
+    }
+    const milestoneMult = getMilestoneMultiplier(owned);
+    const upgradeMult = getBuildingUpgradeMultiplier(state, def.id);
+    return sum + def.baseProduction * milestoneMult * upgradeMult * owned;
+  }, 0);
+
+  const globalUpgradeMultiplier = getGlobalMultiplier(state);
+  const medalMultiplier = getMedalMultiplier(state.medals);
+  const clearMountainMultiplier = getClearMountainMultiplier(state.runTotalPoints);
+  const achievementMultiplier = getAchievementMultiplier(state);
+  const feverMultiplier = getFeverMultiplier(state);
+
+  const totalSpeed =
+    baseBuildingSpeed *
+    globalUpgradeMultiplier *
+    medalMultiplier *
+    clearMountainMultiplier *
+    achievementMultiplier *
+    feverMultiplier;
+
+  return {
+    baseBuildingSpeed,
+    globalUpgradeMultiplier,
+    medalMultiplier,
+    clearMountainMultiplier,
+    achievementMultiplier,
+    feverMultiplier,
+    totalSpeed,
+  };
 }
 
 /** 指定した設備の合計消化速度（pt/秒）を計算する */

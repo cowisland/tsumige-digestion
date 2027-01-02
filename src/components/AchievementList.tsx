@@ -9,9 +9,9 @@ export function AchievementList() {
   return (
     <section className={styles.section} aria-label="実績一覧">
       <div className={styles.summary}>
-        <span>達成数</span>
+        <span>実績ボーナス</span>
         <strong>
-          {unlockedCount} / {ACHIEVEMENTS.length}
+          消化速度+{unlockedCount}%（達成 {unlockedCount} / {ACHIEVEMENTS.length}）
         </strong>
       </div>
 

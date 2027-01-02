@@ -8,7 +8,12 @@ import { PrestigePanel } from './components/PrestigePanel';
 import { SettingsPanel } from './components/SettingsPanel';
 import { UpgradeList } from './components/UpgradeList';
 import { UPGRADES } from './game/data';
-import { canBuyUpgrade, canPrestige, getTotalProductionPerSecond } from './game/engine';
+import {
+  canBuyUpgrade,
+  canPrestige,
+  getProductionBreakdown,
+  getTotalProductionPerSecond,
+} from './game/engine';
 import { formatNumber, formatProduction } from './game/format';
 import { GameProvider, useGame } from './game/GameContext';
 import styles from './App.module.css';
@@ -18,7 +23,11 @@ type RightTab = 'buildings' | 'upgrades' | 'prestige' | 'achievements';
 function GameLayout() {
   const { state, soundSettings, toggleBgm, toggleSe } = useGame();
   const [activeTab, setActiveTab] = useState<RightTab>('buildings');
+  const [breakdownPinned, setBreakdownPinned] = useState(false);
+  const [breakdownHover, setBreakdownHover] = useState(false);
   const totalSpeed = getTotalProductionPerSecond(state);
+  const breakdown = getProductionBreakdown(state);
+  const breakdownOpen = breakdownPinned || breakdownHover;
   const buyableUpgradeCount = UPGRADES.filter((u) => canBuyUpgrade(state, u.id)).length;
   const prestigeReady = canPrestige(state);
   const themeIndex = state.prestigeCount % 4;
@@ -38,9 +47,65 @@ function GameLayout() {
             <span className={styles.summaryLabel}>消化ポイント</span>
             <span className={styles.summaryValue}>{formatNumber(state.points)}</span>
           </div>
-          <div className={styles.summaryItem}>
-            <span className={styles.summaryLabel}>消化速度</span>
-            <span className={styles.summaryValue}>{formatProduction(totalSpeed)} pt/秒</span>
+          <div
+            className={styles.speedWrap}
+            onMouseEnter={() => setBreakdownHover(true)}
+            onMouseLeave={() => setBreakdownHover(false)}
+          >
+            <button
+              type="button"
+              className={styles.speedTrigger}
+              onClick={() => setBreakdownPinned((prev) => !prev)}
+              aria-expanded={breakdownOpen}
+              aria-label="消化速度の内訳を表示"
+            >
+              <span className={styles.summaryLabel}>消化速度</span>
+              <span className={styles.summaryValue}>{formatProduction(totalSpeed)} pt/秒</span>
+              <span className={styles.infoIcon} aria-hidden="true">
+                ⓘ
+              </span>
+            </button>
+
+            {breakdownOpen && (
+              <div className={styles.breakdownPopover} role="region" aria-label="消化速度の内訳">
+                <div className={styles.breakdownTitle}>消化速度の内訳</div>
+                <dl className={styles.breakdownList}>
+                  <div className={styles.breakdownRow}>
+                    <dt>設備合計</dt>
+                    <dd>{formatProduction(breakdown.baseBuildingSpeed)} pt/秒</dd>
+                  </div>
+                  <div className={styles.breakdownRow}>
+                    <dt>全体アップグレード</dt>
+                    <dd>
+                      +{Math.round((breakdown.globalUpgradeMultiplier - 1) * 100)}%（×
+                      {breakdown.globalUpgradeMultiplier.toFixed(2)}）
+                    </dd>
+                  </div>
+                  <div className={styles.breakdownRow}>
+                    <dt>クリアメダル倍率</dt>
+                    <dd>×{breakdown.medalMultiplier.toFixed(2)}</dd>
+                  </div>
+                  <div className={styles.breakdownRow}>
+                    <dt>クリアの山ボーナス</dt>
+                    <dd>+{Math.round((breakdown.clearMountainMultiplier - 1) * 100)}%</dd>
+                  </div>
+                  <div className={styles.breakdownRow}>
+                    <dt>実績ボーナス</dt>
+                    <dd>+{Math.round((breakdown.achievementMultiplier - 1) * 100)}%</dd>
+                  </div>
+                  {breakdown.feverMultiplier > 1 && (
+                    <div className={`${styles.breakdownRow} ${styles.breakdownFever}`}>
+                      <dt>フィーバー</dt>
+                      <dd>×{breakdown.feverMultiplier}</dd>
+                    </div>
+                  )}
+                  <div className={`${styles.breakdownRow} ${styles.breakdownTotal}`}>
+                    <dt>最終消化速度</dt>
+                    <dd>{formatProduction(breakdown.totalSpeed)} pt/秒</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
           </div>
           <div className={styles.summaryItem}>
             <span className={styles.summaryLabel}>クリアメダル</span>

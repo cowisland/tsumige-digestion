@@ -49,6 +49,91 @@
   font-variant-numeric: tabular-nums;
 }
 
+.speedWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.speedTrigger {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 6px;
+  border: 1px dashed rgba(148, 163, 184, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.speedTrigger:hover {
+  border-color: var(--accent);
+}
+
+.infoIcon {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.breakdownPopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  width: 268px;
+  max-width: calc(100vw - 32px);
+  background-color: var(--bg-panel);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
+.breakdownTitle {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.breakdownList {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.breakdownRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.breakdownRow dt {
+  color: var(--text-secondary);
+}
+
+.breakdownRow dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdownFever {
+  color: #fca5a5;
+}
+
+.breakdownTotal {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--success);
+}
+
 .soundControls {
   display: inline-flex;
   align-items: center;

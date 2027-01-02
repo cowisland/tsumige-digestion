@@ -34,6 +34,7 @@ import {
   loadFromStorage,
   saveToStorage,
 } from './save';
+import { pickSpeechLine, type SpeechTrigger } from './roomState';
 import {
   loadSoundSettings,
   saveSoundSettings,
@@ -90,6 +91,11 @@ export type ToastInput =
 
 export type ToastItem = ToastInput & { key: number };
 
+export interface HakuSpeechItem {
+  key: number;
+  text: string;
+}
+
 export type ImportResult = { ok: true } | { ok: false; error: string };
 
 interface GameContextValue {
@@ -98,6 +104,7 @@ interface GameContextValue {
   toasts: ToastItem[];
   activeSaleBadge: ActiveSaleBadge | null;
   soundSettings: SoundSettings;
+  hakuSpeech: HakuSpeechItem | null;
   dismissOfflineReward: () => void;
   dismissToast: (key: number) => void;
   playClick: () => void;
@@ -153,6 +160,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
   );
   const [activeSaleBadge, setActiveSaleBadge] = useState<ActiveSaleBadge | null>(null);
   const [soundSettings, setSoundSettings] = useState<SoundSettings>(() => loadSoundSettings());
+  const [hakuSpeech, setHakuSpeech] = useState<HakuSpeechItem | null>(null);
+  const speechSeqRef = useRef(0);
+  const lastSpeechRef = useRef<string | null>(null);
+  const speechTimerRef = useRef<number | null>(null);
   const nextSaleAtRef = useRef<number>(scheduleNextSale(Date.now()));
 
   const toastSeqRef = useRef(0);
@@ -182,6 +193,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }, 4000);
   };
 
+  const triggerHakuSpeech = (trigger: SpeechTrigger) => {
+    const text = pickSpeechLine(trigger, lastSpeechRef.current);
+    lastSpeechRef.current = text;
+    speechSeqRef.current += 1;
+    setHakuSpeech({ key: speechSeqRef.current, text });
+
+    if (speechTimerRef.current !== null) {
+      window.clearTimeout(speechTimerRef.current);
+    }
+    speechTimerRef.current = window.setTimeout(() => {
+      setHakuSpeech(null);
+      speechTimerRef.current = null;
+    }, 3500);
+  };
+
   // 新たに解放された実績を検知してトースト表示
   useEffect(() => {
     const prev = prevAchievementsRef.current;
@@ -197,6 +223,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     if (newlyUnlocked.length > 0) {
       pushToasts(newlyUnlocked.map((id) => ({ kind: 'achievement', id })));
       soundManager.playAchievement();
+      triggerHakuSpeech('achievement');
     }
   }, [state.achievements]);
 
@@ -286,6 +313,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'BUY_BUILDING', buildingId, amount });
     saveToStorage(nextState);
     soundManager.playPurchase();
+    triggerHakuSpeech('purchase');
   };
 
   const purchaseUpgrade = (upgradeId: UpgradeId) => {
@@ -300,6 +328,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'BUY_UPGRADE', upgradeId });
     saveToStorage(nextState);
     soundManager.playPurchase();
+    triggerHakuSpeech('purchase');
   };
 
   const executePrestige = () => {
@@ -312,6 +341,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'PRESTIGE' });
     saveToStorage(nextState);
     soundManager.playPrestige();
+    triggerHakuSpeech('prestige');
   };
 
   const claimSaleBadge = () => {
@@ -327,6 +357,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'APPLY_SALE', effect });
     saveToStorage(nextState);
     soundManager.playSale();
+    triggerHakuSpeech('sale');
 
     activeSaleRef.current = null;
     setActiveSaleBadge(null);
@@ -418,6 +449,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     toasts,
     activeSaleBadge,
     soundSettings,
+    hakuSpeech,
     dismissOfflineReward: () => setOfflineReward(null),
     dismissToast,
     playClick: () => {

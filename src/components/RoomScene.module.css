@@ -45,6 +45,46 @@
   pointer-events: none;
 }
 
+.speechBubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 5;
+  max-width: 72%;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 2px solid #334155;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: speechPop 0.18s ease-out;
+}
+
+.speechBubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid #f8fafc;
+}
+
+@keyframes speechPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -85%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
 .svg {
   display: block;
   width: 100%;

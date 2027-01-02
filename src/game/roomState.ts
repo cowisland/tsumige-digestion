@@ -166,3 +166,48 @@ export function pickWalkSpot(randomFn: () => number = Math.random): WalkSpot {
   );
   return WALK_SPOTS[index];
 }
+
+export type SpeechTrigger = 'purchase' | 'achievement' | 'prestige' | 'sale';
+
+export const HAKU_SPEECH_LINES: Record<SpeechTrigger, readonly string[]> = {
+  purchase: [
+    'また買ったの…？',
+    '消化が捗るね',
+    '部屋が狭くなってきた',
+    '環境が整ってきた！',
+  ],
+  achievement: [
+    'やったね！',
+    '山が育ってる',
+    'コツコツって大事だね',
+  ],
+  prestige: [
+    '新作ラッシュだ…！',
+    '山、リセットだね',
+    'また一から積み直しだ！',
+  ],
+  sale: [
+    'セールは正義',
+    '積み増し注意！',
+    'お得に消化しよう！',
+  ],
+};
+
+/** 直前と同じ文言を避けて吹き出しセリフを選ぶ */
+export function pickSpeechLine(
+  trigger: SpeechTrigger,
+  lastLine: string | null,
+  randomFn: () => number = Math.random,
+): string {
+  const lines = HAKU_SPEECH_LINES[trigger];
+  const candidates =
+    lines.length > 1 && lastLine !== null
+      ? lines.filter((line) => line !== lastLine)
+      : lines;
+  const pool = candidates.length > 0 ? candidates : lines;
+  const index = Math.min(
+    pool.length - 1,
+    Math.max(0, Math.floor(randomFn() * pool.length)),
+  );
+  return pool[index];
+}

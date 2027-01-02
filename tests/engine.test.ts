@@ -13,6 +13,7 @@ import {
   clickGame,
   createInitialState,
   createSaleBadge,
+  getAchievementMultiplier,
   getBuildingCost,
   getBuildingProduction,
   getBulkBuildingCost,
@@ -24,9 +25,11 @@ import {
   getNextMilestone,
   getPointsForNextMedal,
   getPointsForNextStackLevel,
+  getProductionBreakdown,
   getSortedUpgrades,
   getStackHeight,
   getTotalProductionPerSecond,
+  getUnlockedAchievementCount,
   isBuildingUnlocked,
   isSaleBadgeExpired,
   isUpgradeUnlocked,
@@ -332,6 +335,64 @@ describe('実績システム (checkAchievements)', () => {
     const second = checkAchievements(first.nextState);
     expect(second.newlyUnlocked).toEqual([]);
     expect(second.nextState).toBe(first.nextState);
+  });
+
+  it('実績ボーナス（+1%/個）が達成数0・途中・全達成で計算され、転生後も保持される', () => {
+    const base = createInitialState();
+    expect(getUnlockedAchievementCount(base)).toBe(0);
+    expect(getAchievementMultiplier(base)).toBe(1);
+
+    const partial = {
+      ...base,
+      achievements: {
+        ...base.achievements,
+        first_clear: true,
+        digestion_10: true,
+        digestion_100: true,
+      },
+      buildings: { ...base.buildings, shelf: 1 }, // 1 pt/秒
+    };
+    expect(getUnlockedAchievementCount(partial)).toBe(3);
+    expect(getAchievementMultiplier(partial)).toBeCloseTo(1.03);
+    expect(getTotalProductionPerSecond(partial)).toBeCloseTo(1.03);
+
+    const allUnlocked = ACHIEVEMENTS.reduce(
+      (acc, def) => ({ ...acc, [def.id]: true }),
+      { ...base.achievements },
+    );
+    const fullState = {
+      ...base,
+      runTotalPoints: 4_000_000,
+      achievements: allUnlocked,
+    };
+    expect(getUnlockedAchievementCount(fullState)).toBe(10);
+    expect(getAchievementMultiplier(fullState)).toBeCloseTo(1.1);
+
+    const afterPrestige = performPrestige(fullState);
+    expect(getUnlockedAchievementCount(afterPrestige)).toBe(10);
+    expect(getAchievementMultiplier(afterPrestige)).toBeCloseTo(1.1);
+  });
+
+  it('消化速度の内訳計算が最終消化速度と一致する', () => {
+    const base = createInitialState();
+    const state = {
+      ...base,
+      medals: 5, // ×1.5
+      runTotalPoints: 1_000_000, // 14段 -> ×1.14
+      feverRemainingSeconds: 20, // ×7
+      buildings: { ...base.buildings, shelf: 10 }, // 1 * 10 * 2(milestone) = 20 pt/秒
+      upgrades: { ...base.upgrades, easy_mode: true }, // +10% -> ×1.10
+      achievements: { ...base.achievements, first_clear: true, digestion_10: true }, // +2% -> ×1.02
+    };
+
+    const breakdown = getProductionBreakdown(state);
+    expect(breakdown.baseBuildingSpeed).toBeCloseTo(20);
+    expect(breakdown.globalUpgradeMultiplier).toBeCloseTo(1.1);
+    expect(breakdown.medalMultiplier).toBeCloseTo(1.5);
+    expect(breakdown.clearMountainMultiplier).toBeCloseTo(1.14);
+    expect(breakdown.achievementMultiplier).toBeCloseTo(1.02);
+    expect(breakdown.feverMultiplier).toBe(7);
+    expect(breakdown.totalSpeed).toBeCloseTo(getTotalProductionPerSecond(state));
   });
 });
 
